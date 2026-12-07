@@ -11,6 +11,7 @@ class KraeplinTest extends Model
 
     protected $fillable = [
         'user_id',
+        'test_assignment_id',
         'test_data',
         'total_score',
         'correct_answers',
@@ -37,6 +38,11 @@ class KraeplinTest extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function assignment()
+    {
+        return $this->belongsTo(TestAssignment::class, 'test_assignment_id');
     }
 
     public function calculateAnalysis()
@@ -146,7 +152,8 @@ class KraeplinTest extends Model
                 'pangker_percentage' => $pangkerScore > 0 ? round(($pangkerScore / 10) * 100, 2) : 0,
                 'janker_percentage' => $jankerScore > 0 ? round(($jankerScore / 30) * 100, 2) : 0,
                 'tiangker_percentage' => $tiangkerScore > 0 ? round(($tiangkerScore / 10) * 100, 2) : 0
-            ]
+            ],
+            'scoring_dummy' => app(\App\Services\TestScoringService::class)->kraepelin($this),
         ];
     }
 

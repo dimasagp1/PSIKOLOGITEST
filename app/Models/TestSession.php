@@ -12,6 +12,7 @@ class TestSession extends Model
 
     protected $fillable = [
         'user_id',
+        'test_assignment_id',
         'current_test_data',
         'current_position',
         'time_remaining',
@@ -29,6 +30,11 @@ class TestSession extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function assignment()
+    {
+        return $this->belongsTo(TestAssignment::class, 'test_assignment_id');
     }
 
     public function generateTestData($totalQuestions = 50)

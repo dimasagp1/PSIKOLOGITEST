@@ -13,6 +13,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'email_verified_at',
         'password',
         'role',
         'has_taken_test',
@@ -53,5 +54,29 @@ class User extends Authenticatable
     public function testSessions()
     {
         return $this->hasMany(TestSession::class);
+    }
+
+    public function testAssignments()
+    {
+        return $this->hasMany(TestAssignment::class);
+    }
+
+    public function psychologicalTestResults()
+    {
+        return $this->hasMany(PsychologicalTestResult::class);
+    }
+
+    /**
+     * statuses ringkasan di tabel users berasal dari penugasan yang selesai.
+     */
+    public function refreshTestStatus(): void
+    {
+        $completed = $this->testAssignments()->where('status', 'completed')->exists();
+
+        if (!$completed && $this->kraeplinTests()->exists()) {
+            $completed = true;
+        }
+
+        $this->update(['has_taken_test' => $completed]);
     }
 }

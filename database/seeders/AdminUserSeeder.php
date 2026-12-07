@@ -10,20 +10,24 @@ class AdminUserSeeder extends Seeder
 {
     public function run()
     {
-        User::create([
-            'name' => 'Administrator',
-            'email' => 'admin@kraeplin.test',
-            'password' => Hash::make('password123'),
-            'role' => 'admin',
-            'email_verified_at' => now(),
-        ]);
+        User::updateOrCreate(
+            ['email' => 'admin@kraeplin.test'],
+            [
+                'name' => 'Administrator',
+                'password' => Hash::make('password123'),
+                'role' => 'admin',
+                'email_verified_at' => now(),
+            ]
+        );
 
-        User::create([
-            'name' => 'HR Manager',
-            'email' => 'hr@kraeplin.test',
-            'password' => Hash::make('password123'),
-            'role' => 'hr',
-            'email_verified_at' => now(),
-        ]);
+        User::updateOrCreate(
+            ['email' => 'hr@kraeplin.test'],
+            [
+                'name' => 'HR Manager',
+                'password' => Hash::make('password123'),
+                'role' => 'hr',
+                'email_verified_at' => now(),
+            ]
+        );
     }
 }

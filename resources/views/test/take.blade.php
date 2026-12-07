@@ -1,8 +1,27 @@
 @extends('layouts.app')
 
 @section('title', 'Tes Kraepelin - Pengerjaan')
+@section('test_shell', '1')
 
 @section('content')
+<div class="kraepelin-take">
+    <header class="kt-topbar">
+        <div class="kt-topbar-inner">
+            <a href="{{ route('home') }}" class="kt-brand">
+                <span class="kt-brand-name">PSIKOLOGITEST</span>
+                <span class="kt-brand-sub">Penilaian Psikologi</span>
+            </a>
+            <nav class="kt-nav" aria-label="Navigasi peserta">
+                <a href="{{ route('home') }}" class="kt-nav-link">Dashboard</a>
+                <a href="{{ route('test.index') }}" class="kt-nav-link">Daftar Tes</a>
+                <a href="{{ route('test.status') }}" class="kt-nav-link">Status Tes</a>
+                <a href="{{ route('logout') }}" class="kt-nav-link" onclick="event.preventDefault(); document.getElementById('logout-kraepelin-form').submit();">Keluar</a>
+                <form id="logout-kraepelin-form" action="{{ route('logout') }}" method="POST" class="d-none">@csrf</form>
+            </nav>
+        </div>
+    </header>
+
+    <main class="kt-main">
 <div class="container-fluid">
     <div class="row">
         <div class="col-md-8 offset-md-2">
@@ -84,21 +103,99 @@
         </div>
     </div>
 </div>
+    </main>
+</div>
 @endsection
 
 @push('styles')
 <style>
+    body.test-shell .content { padding: 0; }
+    body.test-shell .content > .container-fluid { padding: 0; }
+    body.test-shell .content-wrapper { background: var(--dash-surface); }
+
+    .kraepelin-take {
+        min-height: 100vh;
+        background: var(--dash-surface);
+        color: var(--dash-ink);
+        font-family: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+    .kraepelin-take * { box-sizing: border-box; }
+    .kraepelin-take a:focus-visible,
+    .kraepelin-take button:focus-visible { outline: 2px solid var(--dash-accent-strong); outline-offset: 3px; }
+
+    .kt-topbar { border-bottom: 1px solid var(--dash-line); background: var(--dash-raised); }
+    .kt-topbar-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        min-height: 56px;
+        max-width: var(--shell-max);
+        margin: 0 auto;
+        padding: 0 var(--shell-pad);
+    }
+    .kt-brand {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 44px;
+        color: var(--dash-ink);
+        text-decoration: none;
+    }
+    .kt-brand-name { font-size: 14px; font-weight: 600; letter-spacing: .14em; }
+    .kt-brand-sub { color: var(--dash-muted); font-size: 11px; letter-spacing: .02em; }
+    .kt-nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .kt-nav-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 12px;
+        border-radius: 6px;
+        color: var(--dash-muted);
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+    .kt-nav-link:hover { background: var(--dash-accent-soft); color: var(--dash-accent-strong); }
+
+    .kt-main { max-width: var(--shell-max); margin: 0 auto; padding: 20px var(--shell-pad) 32px; }
+    .kt-main .container-fluid { padding: 0; }
+    .kt-main .row { margin-left: 0; margin-right: 0; }
+    .kt-main [class*="col-"] { padding-left: 0; padding-right: 0; }
+
+    .kraepelin-take .card { border: 1px solid var(--dash-line); border-radius: 12px; overflow: hidden; }
+    .kraepelin-take .card-header { border-bottom: none; }
+    .kraepelin-take .card-header.bg-warning { background: var(--dash-accent) !important; }
+    .kraepelin-take .card-header .card-title { font-weight: 600; }
+    .kraepelin-take .card-body { background: var(--dash-raised); }
+    .kraepelin-take .card.bg-light { background: var(--dash-surface) !important; border-color: var(--dash-line); }
+    .kraepelin-take #question-display { color: var(--dash-accent-strong) !important; font-family: 'Source Sans 3', system-ui, sans-serif; }
+    .kraepelin-take .text-primary { color: var(--dash-accent-strong) !important; }
+    .kraepelin-take .text-muted { color: var(--dash-muted) !important; }
+    .kraepelin-take .progress { background: var(--dash-line); border-radius: 99px; }
+    .kraepelin-take .progress-bar.bg-success { background: var(--dash-accent) !important; }
+    .kraepelin-take .btn-primary { background: var(--dash-accent); border-color: var(--dash-accent); }
+    .kraepelin-take .btn-primary:hover { background: var(--dash-accent-hover); border-color: var(--dash-accent-hover); }
+    .kraepelin-take .btn-success { background: var(--dash-accent-strong); border-color: var(--dash-accent-strong); }
+    .kraepelin-take .btn-success:hover { background: var(--dash-accent); border-color: var(--dash-accent); }
+    .kraepelin-take .btn-secondary { background: var(--dash-muted); border-color: var(--dash-muted); }
+    .kraepelin-take .alert-info { background: var(--dash-accent-soft); border-color: var(--dash-accent-line); color: var(--dash-accent-strong); }
+    .kraepelin-take .badge-info { background: var(--dash-accent); }
+    .kraepelin-take #answer-input { border-color: var(--dash-accent-line); }
+    .kraepelin-take #answer-input:focus {
+        border-color: var(--dash-accent);
+        box-shadow: 0 0 0 0.2rem rgba(31, 111, 107, .2);
+        transform: scale(1.05);
+        transition: all 0.2s ease;
+    }
+    .kraepelin-take #answer-input:focus-visible { outline: 2px solid var(--dash-accent-strong); outline-offset: 3px; }
+
     .progress-bar {
         transition: width 0.3s ease;
     }
     #question-display {
-        text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
-    }
-    #answer-input:focus {
-        border-color: #007bff;
-        box-shadow: 0 0 0 0.2rem rgba(0,123,255,.25);
-        transform: scale(1.05);
-        transition: all 0.2s ease;
+        text-shadow: 2px 2px 4px rgba(0,0,0,0.06);
     }
     #question-timer {
         font-size: 1.1em;
@@ -106,6 +203,16 @@
     }
     .btn-group .btn {
         margin: 0 2px;
+    }
+
+    @media (max-width: 600px) {
+        .kt-topbar-inner { gap: 8px; min-height: 0; }
+        .kt-brand { display: inline-flex; align-items: center; }
+        .kt-nav { width: 100%; gap: 0; }
+        .kt-nav-link { padding: 0 10px; }
+        .kt-main { padding-top: 16px; }
+        .kraepelin-take .btn-group { display: flex; flex-wrap: wrap; width: 100%; }
+        .kraepelin-take .btn-group .btn { flex: 1 1 auto; margin: 4px 0; }
     }
 </style>
 @endpush
@@ -121,6 +228,7 @@ let totalQuestions = {{ count($session->current_test_data) }};
 let currentQuestion = {{ $session->current_position }};
 const QUESTION_TIME_LIMIT = 15;
 const TOTAL_TIME_LIMIT = 720;
+const KRAEPLIN_STATUS_URL = @json($session->test_assignment_id ? route('test.kraeplin.result', $session->test_assignment_id) : route('test.status'));
 let isProcessing = false;
 let testCompleted = false;
 
@@ -131,9 +239,17 @@ function updateTotalTimer() {
         `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
     
     if (totalTimeRemaining <= 0 && !testCompleted) {
+        testCompleted = true;
         clearAllIntervals();
-        submitTimeUpdate(0);
-        showTimeUpAlert();
+        disableAllButtons();
+        submitTimeUpdate(0)
+            .then(response => response.json())
+            .then(data => {
+                window.location.href = (data && data.status_url) ? data.status_url : KRAEPLIN_STATUS_URL;
+            })
+            .catch(() => {
+                window.location.href = KRAEPLIN_STATUS_URL;
+            });
     } else {
         totalTimeRemaining--;
     }
@@ -205,20 +321,6 @@ function autoSkipQuestion() {
     });
 }
 
-function showTimeUpAlert() {
-    Swal.fire({
-        icon: 'info',
-        title: 'Waktu Habis',
-        text: 'Waktu pengerjaan tes telah habis. Hasil tes akan disimpan.',
-        confirmButtonText: 'Lihat Hasil',
-        allowOutsideClick: false
-    }).then((result) => {
-        if (result.isConfirmed) {
-            window.location.href = '{{ route("test.status") }}';
-        }
-    });
-}
-
 function updateProgress() {
     const progress = ((currentQuestion + 1) / totalQuestions) * 100;
     const progressBar = document.getElementById('progress-bar');
@@ -232,7 +334,7 @@ function updateProgress() {
 }
 
 function submitTimeUpdate(time) {
-    fetch('{{ route("test.update-time") }}', {
+    return fetch('{{ route("test.update-time") }}', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -431,38 +533,7 @@ function processCompleteTest() {
 function handleTestCompletion(data) {
     testCompleted = true;
     clearAllIntervals();
-    
-    console.log('Tes selesai, menampilkan notifikasi...');
-    console.log('Result data:', data);
-    
-    Swal.fire({
-        icon: 'success',
-        title: 'Tes Berhasil Disimpan!',
-        html: `
-            <p>Selamat! Anda telah menyelesaikan tes Kraepelin.</p>
-            <p><strong>${data.message || 'Hasil tes telah berhasil disimpan di database.'}</strong></p>
-            <div class="alert alert-success mt-3">
-                <i class="fas fa-check-circle"></i> Semua jawaban telah tersimpan dengan aman.
-            </div>
-            <div class="text-left mt-3">
-                <p><strong>Detail Hasil:</strong></p>
-                <ul class="list-unstyled">
-                    <li>✅ Jawaban Benar: <strong>${data.correct_answers || 0}/50</strong></li>
-                    <li>❌ Jawaban Salah: <strong>${data.wrong_answers || 0}</strong></li>
-                    <li>⏩ Soal Dilewati: <strong>${data.skipped_answers || 0}</strong></li>
-                    <li>📊 Total Skor: <strong>${data.total_score || 0}</strong></li>
-                </ul>
-            </div>
-        `,
-        confirmButtonText: 'Lihat Status Tes',
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        allowEnterKey: false
-    }).then((result) => {
-        if (result.isConfirmed) {
-            window.location.href = '{{ route("test.status") }}';
-        }
-    });
+    window.location.href = (data && data.status_url) ? data.status_url : KRAEPLIN_STATUS_URL;
 }
 
 

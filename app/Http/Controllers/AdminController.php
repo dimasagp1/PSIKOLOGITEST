@@ -5,6 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Models\KraeplinTest;
 use App\Models\TestSession;
+use App\Models\TestAssignment;
+use App\Models\PsychologicalQuestion;
+use App\Models\PsychologicalTestResult;
+use App\Services\TestScoringService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -34,25 +38,36 @@ class AdminController extends Controller
     public function dashboard()
     {
         $totalUsers = User::count();
-        $totalTests = KraeplinTest::count();
-        $todayTests = KraeplinTest::whereDate('created_at', today())->count();
-        
+        $totalTests = KraeplinTest::count()
+            + PsychologicalTestResult::where('status', 'completed')->count();
+        $todayTests = KraeplinTest::whereDate('created_at', today())->count()
+            + PsychologicalTestResult::where('status', 'completed')
+                ->whereDate('completed_at', today())
+                ->count();
+
         $recentTests = KraeplinTest::with('user')
             ->latest()
             ->take(10)
             ->get();
-            
+
+        $recentPsychologicalTests = PsychologicalTestResult::with('user')
+            ->where('status', 'completed')
+            ->latest('completed_at')
+            ->take(10)
+            ->get();
+
         return view('admin.dashboard', compact(
-            'totalUsers', 
-            'totalTests', 
+            'totalUsers',
+            'totalTests',
             'todayTests',
-            'recentTests'
+            'recentTests',
+            'recentPsychologicalTests'
         ));
     }
 
 public function users()
 {
-    $users = User::with('kraeplinTests')
+    $users = User::with(['kraeplinTests', 'testAssignments'])
         ->orderBy('created_at', 'desc')
         ->paginate(10);
         
@@ -129,6 +144,8 @@ public function users()
     public function deleteUser(User $user)
     {
         // Hapus data tes terkait
+        PsychologicalTestResult::where('user_id', $user->id)->delete();
+        TestAssignment::where('user_id', $user->id)->delete();
         KraeplinTest::where('user_id', $user->id)->delete();
         TestSession::where('user_id', $user->id)->delete();
         
@@ -140,14 +157,85 @@ public function users()
 
     public function resetUserTest(User $user)
     {
-        // Hapus data tes user
+        // Hapus hasil lama, tapi pertahankan penugasan agar bisa diulang.
+        PsychologicalTestResult::where('user_id', $user->id)->delete();
+
+        TestAssignment::where('user_id', $user->id)
+            ->where('status', '!=', 'cancelled')
+            ->update([
+                'status' => 'assigned',
+                'started_at' => null,
+                'completed_at' => null,
+            ]);
+
         KraeplinTest::where('user_id', $user->id)->delete();
         TestSession::where('user_id', $user->id)->delete();
-        
-        // Reset status tes
+
         $user->update(['has_taken_test' => false]);
 
         return redirect()->back()->with('success', 'Data tes user berhasil direset.');
+    }
+
+public function editAssignments(User $user)
+    {
+        if ($user->role !== 'user') {
+            return redirect()->route('admin.users')->with('error', 'Tes hanya dapat ditugaskan ke user.');
+        }
+
+        $tests = config('tests');
+        $assignments = $user->testAssignments()
+            ->where('status', '!=', 'cancelled')
+            ->get()
+            ->keyBy('test_type');
+
+        return view('admin.assign-tests', compact('user', 'tests', 'assignments'));
+    }
+
+    public function updateAssignments(Request $request, User $user)
+    {
+        if ($user->role !== 'user') {
+            return redirect()->route('admin.users')->with('error', 'Tes hanya dapat ditugaskan ke user.');
+        }
+
+        $available = array_filter(config('tests'), function ($test) {
+            return !empty($test['available']);
+        });
+        $allowed = implode(',', array_keys($available));
+
+        $request->validate([
+            'tests' => 'nullable|array',
+            'tests.*' => 'in:' . $allowed,
+        ]);
+
+        $selected = array_values(array_unique($request->input('tests', [])));
+
+        foreach ($selected as $type) {
+            $assignment = TestAssignment::firstOrNew([
+                'user_id' => $user->id,
+                'test_type' => $type,
+            ]);
+
+            if (!$assignment->exists || $assignment->status === 'cancelled') {
+                $assignment->assigned_by = auth()->id();
+                $assignment->source = 'manual';
+                $assignment->status = 'assigned';
+                $assignment->started_at = null;
+                $assignment->completed_at = null;
+            }
+
+            $assignment->save();
+        }
+
+        // Yang boleh dibatalkan hanya yang belum dimulai.
+        // Yang sedang berjalan/selesai sengaja dipertahankan agar tidak merusak sesi.
+        TestAssignment::where('user_id', $user->id)
+            ->whereNotIn('test_type', $selected)
+            ->where('status', 'assigned')
+            ->update(['status' => 'cancelled']);
+
+        $user->refreshTestStatus();
+
+        return redirect()->route('admin.users')->with('success', 'Penugasan tes berhasil disimpan.');
     }
 
 public function changePassword(Request $request, User $user)
@@ -176,8 +264,39 @@ public function changePassword(Request $request, User $user)
         'current_count' => $results->count()
     ]);
     
-    return view('admin.test-results', compact('results'));
+    $otherResults = PsychologicalTestResult::with(['user', 'assignment'])
+        ->where('status', 'completed')
+        ->orderByDesc('completed_at')
+        ->limit(50)
+        ->get();
+
+    return view('admin.test-results', compact('results', 'otherResults'));
 }
+
+    public function showPsychologicalResult(PsychologicalTestResult $result)
+    {
+        $questions = PsychologicalQuestion::where('test_type', $result->test_type)
+            ->orderBy('question_number')
+            ->get()
+            ->keyBy('question_number');
+
+        $stored = is_array($result->final_score) ? $result->final_score : null;
+
+        if ($stored && data_get($stored, 'meta.norm_version') === config('scoring.version')) {
+            $scoring = [
+                'final_score' => $stored,
+                'interpretation' => $result->interpretation,
+            ];
+        } else {
+            $scoring = app(TestScoringService::class)->score(
+                $result->test_type,
+                is_array($result->answers) ? $result->answers : [],
+                $questions
+            );
+        }
+
+        return view('admin.psychological-result', compact('result', 'questions', 'scoring'));
+    }
 
 
     public function updateUserNotes(Request $request, User $user)
@@ -302,7 +421,14 @@ public function showUserResult(KraeplinTest $test)
         'skipped_answers' => $test->skipped_answers
     ]);
 
-    return view('admin.user-result', compact('test'));
+    $storedScoring = data_get($test->detailed_analysis, 'scoring_dummy');
+
+    return view('admin.user-result', [
+        'test' => $test,
+        'scoring' => is_array($storedScoring) && data_get($storedScoring, 'meta.norm_version') === config('scoring.version')
+            ? $storedScoring
+            : app(TestScoringService::class)->kraepelin($test),
+    ]);
 }
 
 

@@ -3,14 +3,30 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title') - Tes Kraepelin</title>
+    <title>@yield('title') - @yield('brand_suffix', 'Tes Kraepelin')</title>
     
     <!-- AdminLTE -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
     
     <style>
+        :root {
+            --shell-max: 1200px;
+            --shell-pad: clamp(16px, 2vw, 24px);
+            --dash-accent: #1F6F6B;
+            --dash-accent-hover: #175A57;
+            --dash-accent-strong: #124F4B;
+            --dash-accent-soft: #EAF4F2;
+            --dash-accent-line: #BFDCD7;
+            --dash-ink: #24211E;
+            --dash-muted: #6E665F;
+            --dash-line: #E6E0D8;
+            --dash-surface: #FBFAF8;
+            --dash-raised: #FFFFFF;
+        }
+
         /* Fixed Layout Styles */
         .wrapper {
             height: 100vh;
@@ -76,14 +92,24 @@
         .content {
             padding: 20px;
         }
+
+        /* Halaman tes: tanpa navbar/sidebar admin, area scroll tetap aktif */
+        body.test-shell .content-wrapper {
+            margin: 0;
+            height: 100vh;
+            overflow-y: auto;
+        }
     </style>
     
     @stack('styles')
 </head>
-<body class="hold-transition sidebar-mini">
+<body class="hold-transition sidebar-mini @hasSection('test_shell') test-shell @endif @hasSection('dashboard_shell') dashboard-shell @endif @hasSection('test_list_shell') test-list-shell @endif @hasSection('test_status_shell') test-status-shell @endif">
 <div class="wrapper">
 
     @auth
+    @hasSection('test_shell')
+        {{-- Halaman tes memakai shell sendiri --}}
+    @else
     <!-- Navbar - Fixed -->
     <nav class="main-header navbar navbar-expand navbar-white navbar-light">
         <!-- Left navbar links -->
@@ -175,10 +201,11 @@
             </nav>
         </div>
     </aside>
+    @endif
     @endauth
 
     <!-- Content Wrapper -->
-    <div class="content-wrapper">
+    <div class="content-wrapper" @hasSection('test_shell') style="margin: 0; height: 100vh; overflow-y: auto;" @endif>
         <!-- Main content -->
         <section class="content">
             <div class="container-fluid">

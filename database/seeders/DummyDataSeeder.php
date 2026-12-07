@@ -57,13 +57,18 @@ class DummyDataSeeder extends Seeder
         ];
 
         foreach ($users as $userData) {
-            $user = User::create($userData);
-            
-            // Create test data for each user
-            $this->createTestData($user);
+            $user = User::firstOrCreate(
+                ['email' => $userData['email']],
+                $userData
+            );
+
+            // Hindari duplikat data tes jika seeder dijalankan ulang
+            if ($user->kraeplinTests()->doesntExist()) {
+                $this->createTestData($user);
+            }
         }
 
-        $this->command->info('Dummy data created successfully!');
+        $this->command?->info('Dummy data created successfully!');
     }
 
     private function createTestData($user)

@@ -4,9 +4,80 @@
 
 @section('content')
 <div class="container-fluid">
-    <div class="card">
+    <div class="alert alert-warning">
+        <strong>{{ config('scoring.disclaimer') }}</strong>
+        Skor dan interpretasi pada halaman ini belum divalidasi.
+        Versi norma: {{ config('scoring.version') }} &middot; {{ config('scoring.norm_group') }}.
+    </div>
+
+    <div class="mb-3">
+        <a href="#hasil-psikologis" class="btn btn-info btn-sm mr-2 mb-2">
+            <i class="fas fa-clipboard-check"></i> Hasil DISC / PAPI / MSDT
+            <span class="badge badge-light ml-1">{{ $otherResults->count() }}</span>
+        </a>
+        <a href="#hasil-kraepelin" class="btn btn-primary btn-sm mb-2">
+            <i class="fas fa-calculator"></i> Hasil Kraepelin
+            <span class="badge badge-light ml-1">{{ $results->total() }}</span>
+        </a>
+    </div>
+
+    <div class="card" id="hasil-psikologis">
         <div class="card-header">
-            <h3 class="card-title">Hasil Tes Kraepelin</h3>
+            <h3 class="card-title">
+                Hasil Tes Psikologis
+                <span class="badge badge-info ml-1">{{ $otherResults->count() }}</span>
+            </h3>
+        </div>
+        <div class="card-body">
+            @if($otherResults->isEmpty())
+                <p class="text-muted mb-0">Belum ada hasil DISC, PAPI Kostick, atau MSDT yang selesai.</p>
+            @else
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped">
+                        <thead>
+                            <tr>
+                                <th>Nama</th>
+                                <th>Email</th>
+                                <th>Jenis Tes</th>
+                                <th>Status Validasi</th>
+                                <th>Tanggal Selesai</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($otherResults as $result)
+                                <tr>
+                                    <td>{{ $result->user->name }}</td>
+                                    <td>{{ $result->user->email }}</td>
+                                    <td>{{ config('tests.' . $result->test_type . '.label', $result->test_type) }}</td>
+                                    <td>
+                                        @if($result->validation_status === 'unvalidated')
+                                            <span class="badge badge-warning">Belum divalidasi</span>
+                                        @else
+                                            <span class="badge badge-success">{{ $result->validation_status }}</span>
+                                        @endif
+                                    </td>
+                                    <td>{{ $result->completed_at?->format('d/m/Y H:i') ?? '-' }}</td>
+                                    <td>
+                                        <a href="{{ route('admin.psychological-results.show', $result) }}" class="btn btn-sm btn-info">
+                                            <i class="fas fa-eye"></i> Detail
+                                        </a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </div>
+
+    <div class="card mt-4" id="hasil-kraepelin">
+        <div class="card-header">
+            <h3 class="card-title">
+                Hasil Tes Kraepelin
+                <span class="badge badge-primary ml-1">{{ $results->total() }}</span>
+            </h3>
             <div class="card-tools">
                 <a href="{{ route('admin.export-results') }}" class="btn btn-success">
                     <i class="fas fa-download"></i> Export CSV

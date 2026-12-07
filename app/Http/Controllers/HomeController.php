@@ -20,6 +20,11 @@ class HomeController extends Controller
         return redirect()->route('admin.dashboard');
     }
     
-    return view('home');
+    $assignments = $user->testAssignments()
+        ->where('status', '!=', 'cancelled')
+        ->orderByRaw('urutan is null, urutan asc')
+        ->get();
+
+    return view('home', compact('assignments'));
 }
 }

@@ -71,7 +71,7 @@
                             <strong>Total User Tes:</strong> {{ App\Models\User::where('has_taken_test', true)->count() }}
                         </div>
                         <div class="col-md-4">
-                            <strong>Total Data Tes:</strong> {{ App\Models\KraeplinTest::count() }}
+                            <strong>Total Data Tes:</strong> {{ $totalTests }}
                         </div>
                         <div class="col-md-4">
                             <strong>User Belum Tes:</strong> {{ App\Models\User::where('has_taken_test', false)->where('role', 'user')->count() }}
@@ -86,7 +86,7 @@
         <div class="col-md-8">
             <div class="card">
                 <div class="card-header">
-                    <h3 class="card-title">Tes Terbaru</h3>
+                    <h3 class="card-title">Kraepelin Terbaru</h3>
                     <div class="card-tools">
                         <span class="badge badge-primary">{{ $recentTests->count() }} tes</span>
                     </div>
@@ -184,12 +184,63 @@
                     </div>
                     <div class="d-flex justify-content-between mb-2">
                         <span>Total Data Tes:</span>
-                        <strong>{{ App\Models\KraeplinTest::count() }}</strong>
+                        <strong>{{ $totalTests }}</strong>
                     </div>
                     <div class="d-flex justify-content-between mb-2">
                         <span>Rata Akurasi:</span>
                         <strong>{{ number_format($recentTests->avg('analysis_results.accuracy') ?? 0, 1) }}%</strong>
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Hasil Tes Psikologis Terbaru</h3>
+                    <div class="card-tools">
+                        <a href="{{ route('admin.test-results') }}#hasil-psikologis" class="btn btn-sm btn-primary">
+                            <i class="fas fa-list"></i> Lihat Semua
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    @if($recentPsychologicalTests->count() > 0)
+                        <div class="table-responsive">
+                            <table class="table table-striped mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Nama</th>
+                                        <th>Jenis Tes</th>
+                                        <th>Selesai</th>
+                                        <th>Status</th>
+                                        <th>Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($recentPsychologicalTests as $result)
+                                        <tr>
+                                            <td>{{ $result->user->name }}</td>
+                                            <td>{{ config('tests.' . $result->test_type . '.label', $result->test_type) }}</td>
+                                            <td>{{ $result->completed_at?->format('d/m/Y H:i') ?? '-' }}</td>
+                                            <td><span class="badge badge-success">Selesai</span></td>
+                                            <td>
+                                                <a href="{{ route('admin.psychological-results.show', $result) }}" class="btn btn-sm btn-info">
+                                                    <i class="fas fa-eye"></i> Detail
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else
+                        <div class="alert alert-warning m-3 mb-3">
+                            <i class="fas fa-exclamation-triangle"></i> Belum ada hasil DISC, PAPI Kostick, atau MSDT yang selesai.
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>

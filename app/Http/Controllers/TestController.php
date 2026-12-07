@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\KraeplinTest;
 use App\Models\TestSession;
+use App\Models\TestAssignment;
+use App\Models\PsychologicalTestResult;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
@@ -13,26 +15,62 @@ class TestController extends Controller
     public function index()
     {
         $user = Auth::user();
-        
+
+        $assignments = $user->testAssignments()
+            ->with(['result', 'kraeplinTest'])
+            ->where('status', '!=', 'cancelled')
+            ->orderByRaw('urutan is null, urutan asc')
+            ->get();
+
         $activeSession = TestSession::where('user_id', $user->id)
             ->where('is_completed', false)
+            ->with('assignment')
             ->first();
-            
-        return view('test.index', compact('activeSession'));
+
+        $activePsychological = PsychologicalTestResult::where('user_id', $user->id)
+            ->where('status', 'in_progress')
+            ->with('assignment')
+            ->first();
+
+        $activeAssignment = $activeSession?->assignment ?? $activePsychological?->assignment;
+
+        return view('test.index', compact(
+            'assignments',
+            'activeSession',
+            'activePsychological',
+            'activeAssignment'
+        ));
     }
 
-    public function startTest()
+    public function startTest(Request $request)
     {
+        $request->validate([
+            'assignment_id' => 'required|integer',
+        ]);
+
         $user = Auth::user();
-        
-        // Hapus session yang belum selesai
-        TestSession::where('user_id', $user->id)
-            ->where('is_completed', false)
-            ->delete();
-            
-        // Buat session baru dengan waktu 12 menit
+
+        $assignment = TestAssignment::where('id', $request->assignment_id)
+            ->where('user_id', $user->id)
+            ->where('test_type', 'kraeplin')
+            ->whereIn('status', ['assigned', 'in_progress'])
+            ->first();
+
+        if (!$assignment || !config('tests.kraeplin.available')) {
+            return redirect()->route('test.index')->with('error', 'Tes tidak tersedia atau belum ditugaskan.');
+        }
+
+        if (TestSession::where('user_id', $user->id)->where('is_completed', false)->exists()) {
+            return redirect()->route('test.index')->with('error', 'Anda masih memiliki tes yang belum selesai.');
+        }
+
+        if (PsychologicalTestResult::where('user_id', $user->id)->where('status', 'in_progress')->exists()) {
+            return redirect()->route('test.index')->with('error', 'Anda masih memiliki tes lain yang belum selesai.');
+        }
+
         $session = TestSession::create([
             'user_id' => $user->id,
+            'test_assignment_id' => $assignment->id,
             'current_test_data' => (new TestSession())->generateTestData(50),
             'current_position' => 0,
             'time_remaining' => 720, // 12 menit
@@ -41,7 +79,12 @@ class TestController extends Controller
             'auto_skip_interval' => 15, // 15 detik per soal
             'total_test_time' => 720 // 12 menit
         ]);
-        
+
+        $assignment->update([
+            'status' => 'in_progress',
+            'started_at' => $assignment->started_at ?? now(),
+        ]);
+
         return redirect()->route('test.take');
     }
 
@@ -175,7 +218,7 @@ class TestController extends Controller
             'skipped' => $skipped,
             'time_remaining' => $session->time_remaining,
             'show_notification' => false, // Tidak tampilkan notifikasi untuk setiap jawaban
-            'next_question_data' => $testData[$session->current_position] // Kirim data soal berikutnya
+            'next_question_data' => $this->publicQuestionData($testData[$session->current_position] ?? null)
         ]);
     }
 
@@ -200,6 +243,18 @@ class TestController extends Controller
     }
 
     // Method baru untuk selesaikan test manual
+    private function publicQuestionData(?array $question): ?array
+    {
+        if (!$question) {
+            return null;
+        }
+
+        return [
+            'number1' => $question['number1'] ?? null,
+            'number2' => $question['number2'] ?? null,
+        ];
+    }
+
     public function completeTestManual(Request $request)
     {
         $user = Auth::user();
@@ -269,6 +324,7 @@ class TestController extends Controller
                 // Simpan ke KraeplinTest
                 $kraeplinTest = KraeplinTest::create([
                     'user_id' => $session->user_id,
+                    'test_assignment_id' => $session->test_assignment_id,
                     'test_data' => $testData,
                     'total_score' => $totalScore,
                     'correct_answers' => $correctAnswers,
@@ -293,6 +349,19 @@ class TestController extends Controller
                 $user = $session->user;
                 $user->has_taken_test = true;
                 $user->save();
+
+                if ($session->test_assignment_id) {
+                    $assignment = TestAssignment::find($session->test_assignment_id);
+
+                    if ($assignment) {
+                        $assignment->update([
+                            'status' => 'completed',
+                            'completed_at' => now(),
+                        ]);
+                    }
+
+                    $user->refreshTestStatus();
+                }
                 
                 \Log::info("=== COMPLETE TEST END ===");
                 \Log::info("User {$user->name} completed test successfully");
@@ -305,15 +374,15 @@ class TestController extends Controller
                 $this->logTestDetails($kraeplinTest);
             });
             
+            $statusUrl = $session->test_assignment_id
+                ? route('test.kraeplin.result', $session->test_assignment_id)
+                : route('test.status');
+
             return response()->json([
                 'success' => true,
                 'completed' => true,
-                'message' => 'Tes berhasil disimpan! Hasil tes telah tersimpan di database.',
-                'correct_answers' => $correctAnswers,
-                'wrong_answers' => $wrongAnswers,
-                'skipped_answers' => $skippedAnswers,
-                'total_score' => $totalScore,
-                'status_url' => route('test.status')
+                'message' => 'Tes berhasil disimpan! Jawaban Anda sudah dikumpulkan.',
+                'status_url' => $statusUrl,
             ]);
             
         } catch (\Exception $e) {
@@ -408,6 +477,45 @@ class TestController extends Controller
             }
         }
         
-        return view('test.status', compact('hasTakenTest', 'latestTest'));
+        $assignments = $user->testAssignments()
+            ->with(['result', 'kraeplinTest'])
+            ->where('status', '!=', 'cancelled')
+            ->orderByRaw('urutan is null, urutan asc')
+            ->get();
+
+        $activeSession = TestSession::where('user_id', $user->id)
+            ->where('is_completed', false)
+            ->first();
+
+        return view('test.status', compact('hasTakenTest', 'latestTest', 'assignments', 'activeSession'));
+    }
+
+    public function kraeplinResult(TestAssignment $assignment)
+    {
+        if ($assignment->user_id !== Auth::id() || $assignment->test_type !== 'kraeplin') {
+            abort(404);
+        }
+
+        if ($assignment->status !== 'completed') {
+            return redirect()->route('test.index')
+                ->with('error', 'Tes Kraepelin belum selesai dikerjakan.');
+        }
+
+        $kraeplinTest = $assignment->kraeplinTest
+            ?? KraeplinTest::where('user_id', Auth::id())->latest()->first();
+
+        $assignments = Auth::user()->testAssignments()
+            ->where('status', '!=', 'cancelled')
+            ->orderByRaw('urutan is null, urutan asc')
+            ->get();
+
+        $testLabel = $assignment->label();
+
+        return view('test.kraeplin.result', compact(
+            'assignment',
+            'kraeplinTest',
+            'assignments',
+            'testLabel'
+        ));
     }
 }

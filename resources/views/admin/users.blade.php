@@ -130,6 +130,14 @@
                                         <i class="fas fa-user-edit"></i>
                                     </a>
 
+                                    <!-- Tombol Penugasan Tes -->
+                                    @if($user->role === 'user')
+                                    <a href="{{ route('admin.users.assignments', $user) }}" class="btn btn-primary btn-sm action-btn" 
+                                       data-toggle="tooltip" title="Atur Tes">
+                                        <i class="fas fa-tasks"></i>
+                                    </a>
+                                    @endif
+
                                     <!-- Tombol Ganti Password -->
                                     <button class="btn btn-dark btn-sm action-btn" data-toggle="modal" 
                                             data-target="#passwordModal{{ $user->id }}" 

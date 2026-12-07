@@ -40,6 +40,9 @@
                         </div>
                     </div>
 
+                    <!-- Skoring DUMMY-1: empat komponen terpisah -->
+                    @include('admin.partials.kraeplin-scoring', ['test' => $test, 'scoring' => $scoring])
+
                     <!-- INCLUDE ANALISIS DI SINI -->
                     @include('admin.partials.test-analysis', ['test' => $test])
 

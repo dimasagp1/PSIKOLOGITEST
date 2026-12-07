@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\TestController;
+use App\Http\Controllers\MsdtController;
+use App\Http\Controllers\PapiController;
+use App\Http\Controllers\DiscController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\HomeController;
 use Illuminate\Support\Facades\Route;
@@ -51,6 +54,33 @@ Route::middleware(['auth'])->group(function () {
     
     
 
+    // Tes psikologi: MSDT, PAPI, DISC
+    Route::prefix('tests/msdt/{assignment}')->group(function () {
+        Route::get('/start', [MsdtController::class, 'start'])->name('test.msdt.start');
+        Route::get('/take', [MsdtController::class, 'take'])->name('test.msdt.take');
+        Route::post('/autosave', [MsdtController::class, 'autosave'])->name('test.msdt.autosave');
+        Route::post('/submit', [MsdtController::class, 'submit'])->name('test.msdt.submit');
+        Route::get('/result', [MsdtController::class, 'result'])->name('test.msdt.result');
+    });
+
+    Route::prefix('tests/papi/{assignment}')->group(function () {
+        Route::get('/start', [PapiController::class, 'start'])->name('test.papi.start');
+        Route::get('/take', [PapiController::class, 'take'])->name('test.papi.take');
+        Route::post('/autosave', [PapiController::class, 'autosave'])->name('test.papi.autosave');
+        Route::post('/submit', [PapiController::class, 'submit'])->name('test.papi.submit');
+        Route::get('/result', [PapiController::class, 'result'])->name('test.papi.result');
+    });
+
+    Route::prefix('tests/disc/{assignment}')->group(function () {
+        Route::get('/start', [DiscController::class, 'start'])->name('test.disc.start');
+        Route::get('/take', [DiscController::class, 'take'])->name('test.disc.take');
+        Route::post('/autosave', [DiscController::class, 'autosave'])->name('test.disc.autosave');
+        Route::post('/submit', [DiscController::class, 'submit'])->name('test.disc.submit');
+        Route::get('/result', [DiscController::class, 'result'])->name('test.disc.result');
+    });
+
+    Route::get('/tests/kraeplin/{assignment}/result', [TestController::class, 'kraeplinResult'])->name('test.kraeplin.result');
+
     // Test Routes untuk User Biasa
     Route::prefix('test')->group(function () {
         // Halaman utama tes
@@ -87,6 +117,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     
     // Manajemen User
     Route::get('/users', [AdminController::class, 'users'])->name('admin.users');
+    Route::get('/users/{user}/assignments', [AdminController::class, 'editAssignments'])->name('admin.users.assignments');
+    Route::post('/users/{user}/assignments', [AdminController::class, 'updateAssignments'])->name('admin.users.assignments.store');
     Route::post('/users/{user}/notes', [AdminController::class, 'updateUserNotes'])->name('admin.update-notes');
     
     // Hasil Tes
@@ -94,6 +126,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     
     // Detail hasil tes per user
     Route::get('/results/{test}', [AdminController::class, 'showUserResult'])->name('admin.results.show');
+    Route::get('/psychological-results/{result}', [AdminController::class, 'showPsychologicalResult'])->name('admin.psychological-results.show');
     
     // Analitik
     Route::get('/analytics', [AdminController::class, 'analytics'])->name('admin.analytics');
