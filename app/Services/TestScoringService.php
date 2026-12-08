@@ -203,9 +203,14 @@ class TestScoringService
         }
 
         $series = [];
+        $attempted = 0;
 
         foreach ($data as $item) {
-            $series[] = (!($item['skipped'] ?? false) && ($item['is_correct'] ?? false)) ? 1 : 0;
+            $isAttempted = !($item['skipped'] ?? false) && ($item['user_answer'] ?? null) !== null;
+            if ($isAttempted) {
+                $attempted++;
+            }
+            $series[] = ($isAttempted && ($item['is_correct'] ?? false)) ? 1 : 0;
         }
 
         $sumY = array_sum($series);
@@ -246,23 +251,31 @@ class TestScoringService
         ];
 
         $components = [];
+        $hasAttempts = $attempted > 0;
 
         foreach (config('scoring.kraeplin.components') as $key => $definition) {
             $value = $values[$key];
+            $category = $hasAttempts
+                ? $this->category($value, $definition['thresholds'])
+                : (in_array($key, ['janker', 'hanker'], true) ? 'Tidak dapat dianalisis' : 'Belum ada jawaban');
+
             $components[$key] = [
                 'label' => $definition['label'],
                 'description' => $definition['description'],
                 'higher_is_better' => $definition['higher_is_better'],
                 'value' => $value,
-                'category' => $this->category($value, $definition['thresholds']),
+                'category' => $category,
             ];
         }
 
         return [
             'components' => $components,
             'series' => $series,
+            'has_attempts' => $hasAttempts,
             'meta' => $this->meta(),
-            'interpretation' => config('scoring.kraeplin.interpretation'),
+            'interpretation' => $hasAttempts
+                ? config('scoring.kraeplin.interpretation')
+                : 'Peserta belum menjawab satu soal pun pada Tes Kraepelin sehingga konsistensi dan ketahanan tidak dapat dianalisis.',
         ];
     }
 
@@ -293,6 +306,247 @@ class TestScoringService
         }
 
         return $thresholds[array_key_last($thresholds)]['category'] ?? '-';
+    }
+
+    public function hasZeroAnswers(string $testType, ?array $scores): bool
+    {
+        if (empty($scores)) {
+            return true;
+        }
+
+        if ($testType === 'disc') {
+            return array_sum($scores['most'] ?? []) === 0 && array_sum($scores['least'] ?? []) === 0;
+        }
+
+        if ($testType === 'papi') {
+            return (int) ($scores['role_total'] ?? 0) === 0 && (int) ($scores['need_total'] ?? 0) === 0;
+        }
+
+        if ($testType === 'msdt') {
+            $raw = $scores['raw'] ?? [];
+            if (empty($raw)) {
+                return true;
+            }
+
+            return array_sum($raw) === array_sum(config('scoring.msdt.correction', []));
+        }
+
+        return false;
+    }
+
+    public function summarize(string $testType, ?array $scores): string
+    {
+        if (empty($scores)) {
+            return '-';
+        }
+
+        if ($testType === 'msdt') {
+            if ($this->hasZeroAnswers('msdt', $scores)) {
+                return 'Belum ada jawaban (TO 0,0 · RO 0,0 · E 0,0)';
+            }
+
+            $style = $scores['style'] ?? '-';
+            $dims = $scores['dimensions'] ?? [];
+            $to = isset($dims['TO']['score']) ? number_format((float) $dims['TO']['score'], 1, ',', '.') : '-';
+            $ro = isset($dims['RO']['score']) ? number_format((float) $dims['RO']['score'], 1, ',', '.') : '-';
+            $e = isset($dims['E']['score']) ? number_format((float) $dims['E']['score'], 1, ',', '.') : '-';
+
+            return "{$style} (TO {$to} · RO {$ro} · E {$e})";
+        }
+
+        if ($testType === 'disc') {
+            if ($this->hasZeroAnswers('disc', $scores)) {
+                return 'Belum ada jawaban';
+            }
+
+            $most = $scores['most'] ?? [];
+            $least = $scores['least'] ?? [];
+            arsort($most);
+            arsort($least);
+            $topMost = array_key_first($most);
+            $topLeast = array_key_first($least);
+
+            return ($topMost ? "Most {$topMost} ({$most[$topMost]})" : 'Most -')
+                . ' · '
+                . ($topLeast ? "Least {$topLeast} ({$least[$topLeast]})" : 'Least -');
+        }
+
+        if ($testType === 'papi') {
+            $roleTotal = (int) ($scores['role_total'] ?? 0);
+            $needTotal = (int) ($scores['need_total'] ?? 0);
+            $roleExpected = (int) ($scores['role_expected'] ?? 45);
+            $needExpected = (int) ($scores['need_expected'] ?? 45);
+
+            if ($this->hasZeroAnswers('papi', $scores)) {
+                return "Belum ada jawaban (Role 0/{$roleExpected} · Need 0/{$needExpected})";
+            }
+
+            $all = array_merge($scores['role'] ?? [], $scores['need'] ?? []);
+            arsort($all);
+            $topCodes = array_slice(array_keys($all), 0, 2);
+
+            return "Role {$roleTotal}/{$roleExpected} · Need {$needTotal}/{$needExpected}"
+                . (!empty($topCodes) ? ' · Top: ' . implode(', ', $topCodes) : '');
+        }
+
+        return '-';
+    }
+
+    public function narrative(string $testType, ?array $scores): ?array
+    {
+        if (empty($scores)) {
+            return null;
+        }
+
+        if ($testType === 'disc') {
+            $change = $scores['position_change'] ?? [];
+            $most = $scores['position_most'] ?? [];
+            if (empty($change)) {
+                return null;
+            }
+
+            if ($this->hasZeroAnswers('disc', $scores)) {
+                return [
+                    'has_answers' => false,
+                    'headline' => 'Belum cukup data jawaban',
+                    'summary' => 'Belum ada pilihan Most/Least sehingga profil perilaku DISC belum dapat disimpulkan.',
+                ];
+            }
+
+            $ordered = $change;
+            arsort($ordered);
+            $keys = array_keys($ordered);
+            $primary = $keys[0] ?? 'D';
+            $secondary = $keys[1] ?? null;
+
+            $profile = config("scoring.disc.profiles.{$primary}");
+            if (!$profile) {
+                return null;
+            }
+
+            $headline = $profile['title'];
+            if ($secondary && ($ordered[$primary] - $ordered[$secondary]) <= 1.0 && $ordered[$secondary] > 0) {
+                $headline .= " (dengan kecenderungan {$secondary})";
+            }
+
+            $mostOrdered = $most;
+            arsort($mostOrdered);
+            $topMost = array_key_first($mostOrdered);
+
+            return [
+                'has_answers' => true,
+                'headline' => $headline,
+                'summary' => $profile['summary'] . ($topMost ? " Pada respons publik (Most), aspek {$topMost} paling menonjol." : ''),
+                'strengths' => $profile['strengths'],
+                'attention' => $profile['attention'],
+            ];
+        }
+
+        if ($testType === 'msdt') {
+            if ($this->hasZeroAnswers('msdt', $scores)) {
+                return [
+                    'has_answers' => false,
+                    'headline' => 'Belum cukup data jawaban',
+                    'summary' => 'Peserta belum mengisi jawaban pada tes MSDT sehingga gaya kepemimpinan belum dapat disimpulkan.',
+                ];
+            }
+
+            $style = $scores['style'] ?? '-';
+            $dims = $scores['dimensions'] ?? [];
+            $desc = config("scoring.msdt.style_descriptions.{$style}");
+
+            $highDims = [];
+            $lowDims = [];
+            foreach (['TO' => 'Orientasi Tugas (TO)', 'RO' => 'Orientasi Relasi (RO)', 'E' => 'Efektivitas (E)'] as $code => $label) {
+                if (!empty($dims[$code]['high'])) {
+                    $highDims[] = $label;
+                } else {
+                    $lowDims[] = $label;
+                }
+            }
+
+            return [
+                'has_answers' => true,
+                'headline' => "Gaya Kepemimpinan: {$style}",
+                'summary' => $desc['summary'] ?? 'Profil kepemimpinan ditentukan dari kombinasi dimensi TO, RO, dan E.',
+                'strengths' => $desc['strengths'] ?? '-',
+                'attention' => $desc['attention'] ?? '-',
+                'high_dims' => $highDims,
+                'low_dims' => $lowDims,
+            ];
+        }
+
+        if ($testType === 'papi') {
+            $roleLabels = config('scoring.papi.role', []);
+            $needLabels = config('scoring.papi.need', []);
+            $allLabels = array_merge($roleLabels, $needLabels);
+            $allScores = array_merge($scores['role'] ?? [], $scores['need'] ?? []);
+
+            if (empty($allScores)) {
+                return null;
+            }
+
+            if ($this->hasZeroAnswers('papi', $scores)) {
+                return [
+                    'has_answers' => false,
+                    'headline' => 'Belum cukup data jawaban',
+                    'summary' => 'Peserta belum mengisi jawaban pada tes PAPI Kostick sehingga aspek peran dan kebutuhan dominan belum dapat dianalisis.',
+                ];
+            }
+
+            $sortedDesc = $allScores;
+            arsort($sortedDesc);
+            $topHighlights = [];
+            foreach ($sortedDesc as $code => $val) {
+                if ((int) $val >= 7 || count($topHighlights) < 3) {
+                    $topHighlights[] = [
+                        'code' => $code,
+                        'name' => $allLabels[$code] ?? $code,
+                        'score' => (int) $val,
+                    ];
+                }
+                if (count($topHighlights) >= 5) {
+                    break;
+                }
+            }
+
+            $sortedAsc = $allScores;
+            asort($sortedAsc);
+            $lowHighlights = [];
+            foreach ($sortedAsc as $code => $val) {
+                if ((int) $val <= 2 || count($lowHighlights) < 3) {
+                    $lowHighlights[] = [
+                        'code' => $code,
+                        'name' => $allLabels[$code] ?? $code,
+                        'score' => (int) $val,
+                    ];
+                }
+                if (count($lowHighlights) >= 5) {
+                    break;
+                }
+            }
+
+            $topRole = $scores['role'] ?? [];
+            arsort($topRole);
+            $topRoleCode = array_key_first($topRole);
+
+            $topNeed = $scores['need'] ?? [];
+            arsort($topNeed);
+            $topNeedCode = array_key_first($topNeed);
+
+            $roleName = $roleLabels[$topRoleCode] ?? $topRoleCode;
+            $needName = $needLabels[$topNeedCode] ?? $topNeedCode;
+
+            return [
+                'has_answers' => true,
+                'headline' => "Peran Dominan: {$topRoleCode} ({$roleName}) · Kebutuhan Dominan: {$topNeedCode} ({$needName})",
+                'summary' => "Kandidat paling menonjol pada peran kerja {$roleName} (skor " . ($topRole[$topRoleCode] ?? 0) . "/9) dengan dorongan kebutuhan utama pada {$needName} (skor " . ($topNeed[$topNeedCode] ?? 0) . "/9).",
+                'top_aspects' => $topHighlights,
+                'low_aspects' => $lowHighlights,
+            ];
+        }
+
+        return null;
     }
 
     private function mapping($value): array

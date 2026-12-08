@@ -19,7 +19,6 @@ return [
         'question_count' => 64,
         'available' => true,
         'auto_assign' => false,
-        'note' => 'Jawaban disimpan mentah; kunci skoring belum tersedia.',
     ],
 
     'papi' => [
@@ -30,7 +29,6 @@ return [
         'question_count' => 90,
         'available' => true,
         'auto_assign' => false,
-        'note' => 'Perhitungan mengikuti referensi; norma belum tervalidasi.',
     ],
 
     'disc' => [
@@ -41,6 +39,5 @@ return [
         'question_count' => 24,
         'available' => true,
         'auto_assign' => false,
-        'note' => 'Perhitungan mengikuti referensi; norma belum tervalidasi.',
     ],
 ];

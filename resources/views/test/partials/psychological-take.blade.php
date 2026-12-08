@@ -177,6 +177,41 @@
     @media (max-width: 600px) {
         body.test-shell .content > .container-fluid { padding: 16px var(--shell-pad) 24px; }
     }
+
+    .psy-timeout-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 2100;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(36, 33, 30, 0.45);
+        backdrop-filter: blur(2px);
+    }
+    .psy-timeout-card {
+        width: 100%;
+        max-width: 400px;
+        padding: 24px 22px;
+        border: 1px solid var(--brand-line);
+        border-top: 3px solid var(--brand);
+        border-radius: 12px;
+        background: #ffffff;
+        text-align: center;
+        box-shadow: 0 12px 28px rgba(36, 33, 30, 0.16);
+    }
+    .psy-timeout-spinner {
+        width: 34px;
+        height: 34px;
+        margin: 0 auto 14px;
+        border: 3px solid var(--brand-soft);
+        border-top-color: var(--brand);
+        border-radius: 50%;
+        animation: psy-spin 0.8s linear infinite;
+    }
+    .psy-timeout-title { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); }
+    .psy-timeout-copy { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+    @keyframes psy-spin { to { transform: rotate(360deg); } }
 </style>
 
 <div class="psy-shell">
@@ -336,6 +371,14 @@
     <div class="psy-backdrop" id="psyBackdrop"></div>
 </div>
 
+<div id="psyTimeoutOverlay" class="psy-timeout-overlay" role="status" aria-live="assertive" style="display: none;">
+    <div class="psy-timeout-card">
+        <div class="psy-timeout-spinner" aria-hidden="true"></div>
+        <h2 class="psy-timeout-title">Waktu Pengerjaan Habis</h2>
+        <p class="psy-timeout-copy">Sedang menyimpan jawaban Anda dan mengarahkan ke halaman status tes...</p>
+    </div>
+</div>
+
 <!-- Dialog validasi / konfirmasi -->
 <div id="psychDialog" class="modal" tabindex="-1" role="dialog" aria-modal="true"
      style="display: none; background-color: rgba(0, 0, 0, .55); z-index: 2000;">
@@ -358,7 +401,7 @@
 
 <script>
 (function () {
-    const answers = @json($result->answers ?? []);
+    const answers = @json(!empty($result->answers) ? $result->answers : new \stdClass());
     const questions = Array.from(document.querySelectorAll('.psy-question'));
     const isDisc = @json($isDisc);
     const flagKey = @json($flagStorageKey);
@@ -367,7 +410,10 @@
     try { flags = JSON.parse(localStorage.getItem(flagKey) || '[]'); } catch (error) { flags = []; }
 
     let index = 0;
-    let remaining = {{ $remainingSeconds }};
+    let remaining = {{ (int) $remainingSeconds }};
+    const deadlineMs = Date.now() + (remaining * 1000);
+    let timerId = null;
+    let expired = false;
     let submitting = false;
     let dialogAction = null;
 
@@ -388,6 +434,7 @@
     const submitButtons = Array.from(document.querySelectorAll('.psych-submit'));
 
     const dialog = document.getElementById('psychDialog');
+    const timeoutOverlay = document.getElementById('psyTimeoutOverlay');
     const dialogTitle = document.getElementById('psychDialogTitle');
     const dialogBody = document.getElementById('psychDialogBody');
     const dialogCancel = document.getElementById('psychDialogCancel');
@@ -543,6 +590,7 @@
     }
 
     function autosave() {
+        if (submitting || expired) { return; }
         setSaveState('saving');
 
         fetch('{{ route('test.' . $testType . '.autosave', $assignment) }}', {
@@ -554,8 +602,15 @@
             },
             body: JSON.stringify({ answers: answers })
         })
-        .then(function (response) { return response.json(); })
+        .then(function (response) {
+            if (!response.ok) { throw new Error('HTTP ' + response.status); }
+            return response.json();
+        })
         .then(function (data) {
+            if (data.completed) {
+                setSaveState('ok');
+                return;
+            }
             setSaveState(data.success ? 'ok' : 'fail');
         })
         .catch(function () {
@@ -564,6 +619,7 @@
     }
 
     function selectOption(number, value) {
+        if (submitting || expired) { return; }
         answers[number] = value;
 
         const question = questions.find(function (item) { return Number(item.dataset.number) === number; });
@@ -579,6 +635,7 @@
     }
 
     function selectDisc(number, field, row, input) {
+        if (submitting || expired) { return; }
         const current = (answers[number] && typeof answers[number] === 'object') ? answers[number] : {};
         const otherField = field === 'p' ? 'k' : 'p';
 
@@ -645,6 +702,12 @@
     document.getElementById('psyNavClose').addEventListener('click', closeSheet);
     backdrop.addEventListener('click', closeSheet);
 
+    function showTimeoutOverlay(visible) {
+        if (timeoutOverlay) {
+            timeoutOverlay.style.display = visible ? 'flex' : 'none';
+        }
+    }
+
     function submitAnswers() {
         if (submitting) { return; }
 
@@ -652,8 +715,15 @@
         submitButtons.forEach(function (button) { button.disabled = true; });
         closeDialog();
         setSaveState('saving');
+        if (expired) {
+            showTimeoutOverlay(true);
+        }
 
-        fetch('{{ route('test.' . $testType . '.submit', $assignment) }}', {
+        const minDisplay = expired
+            ? new Promise(function (resolve) { setTimeout(resolve, 900); })
+            : Promise.resolve();
+
+        const submitRequest = fetch('{{ route('test.' . $testType . '.submit', $assignment) }}', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -662,28 +732,44 @@
             },
             body: JSON.stringify({ answers: answers })
         })
-        .then(function (response) { return response.json(); })
-        .then(function (data) {
-            if (data.success) {
+        .then(function (response) {
+            return response.json().catch(function () {
+                throw new Error('HTTP ' + response.status);
+            }).then(function (data) {
+                return { ok: response.ok, data: data };
+            });
+        });
+
+        Promise.all([submitRequest, minDisplay])
+        .then(function (results) {
+            const result = results[0];
+            const data = result.data || {};
+            if (result.ok && data.success) {
                 window.location.href = data.redirect;
                 return;
             }
 
+            showTimeoutOverlay(false);
             submitting = false;
-            submitButtons.forEach(function (button) { button.disabled = false; });
+            if (!expired) {
+                submitButtons.forEach(function (button) { button.disabled = false; });
+            }
             setSaveState('fail');
             openDialog(
                 'Jawaban belum bisa dikumpulkan',
                 textBody(data.message || 'Periksa kembali jawaban Anda.'),
-                'Tutup',
+                expired ? 'Coba Lagi' : 'Tutup',
                 'btn-warning',
-                null,
+                expired ? submitAnswers : null,
                 'Tutup'
             );
         })
         .catch(function () {
+            showTimeoutOverlay(false);
             submitting = false;
-            submitButtons.forEach(function (button) { button.disabled = false; });
+            if (!expired) {
+                submitButtons.forEach(function (button) { button.disabled = false; });
+            }
             setSaveState('fail');
             openDialog(
                 'Gagal menyimpan jawaban',
@@ -782,13 +868,25 @@
 
     window.addEventListener('offline', function () { setSaveState('fail'); });
 
+    function disableAllInputs() {
+        document.querySelectorAll('.psy-option-input, .psy-disc-input').forEach(function (input) {
+            input.disabled = true;
+        });
+    }
+
     function tick() {
-        remaining = Math.max(0, remaining - 1);
+        remaining = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
         const formatted = formatTime(remaining);
         timerLabel.textContent = formatted;
         timerMobile.textContent = formatted;
 
         if (remaining <= 0) {
+            expired = true;
+            if (timerId !== null) {
+                clearInterval(timerId);
+                timerId = null;
+            }
+            disableAllInputs();
             submitAnswers();
         }
     }
@@ -798,7 +896,9 @@
     show(0);
 
     if (remaining > 0) {
-        window.setInterval(tick, 1000);
+        timerLabel.textContent = formatTime(remaining);
+        timerMobile.textContent = formatTime(remaining);
+        timerId = window.setInterval(tick, 1000);
     } else {
         tick();
     }

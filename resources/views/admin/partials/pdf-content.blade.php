@@ -3,6 +3,18 @@
 @section('title', 'Laporan Tes Kraepelin - ' . $test->user->name)
 
 @section('content')
+    @php
+        $hasAttempts = (bool) ($analysisResults['has_attempts'] ?? (($correctAnswers + $wrongAnswers) > 0));
+        $performanceScore = $analysisResults['performance_score'] ?? null;
+        $evaluation = $analysisResults['evaluation'] ?? [];
+        $levelColorClass = match ($performanceLevel) {
+            'Sangat Baik' => 'text-success',
+            'Baik' => 'text-info',
+            'Cukup', 'Kurang' => 'text-warning',
+            'Belum Ada Jawaban' => 'text-primary',
+            default => 'text-danger',
+        };
+    @endphp
     <!-- Informasi Peserta - 2 Kotak Per Baris -->
     <div class="section">
         <div class="section-title">INFORMASI PESERTA</div>
@@ -57,8 +69,11 @@
                         </div>
                         <div class="metric-row">
                             <span class="metric-label">Tingkat Performa:</span>
-                            <span class="metric-value {{ $performanceLevel == 'Sangat Baik' ? 'text-success' : ($performanceLevel == 'Baik' ? 'text-info' : ($performanceLevel == 'Cukup' ? 'text-warning' : 'text-danger')) }}">
+                            <span class="metric-value {{ $levelColorClass }}">
                                 {{ $performanceLevel }}
+                                @if($hasAttempts && $performanceScore !== null)
+                                    ({{ number_format((float) $performanceScore, 1, ',', '.') }}/100)
+                                @endif
                             </span>
                         </div>
                         <div class="metric-row">
@@ -270,7 +285,7 @@
                         </div>
                         <div class="metric-row">
                             <span class="metric-label">Kecepatan:</span>
-                            <span class="metric-value {{ $analysisResults['speed'] >= 25 ? 'text-success' : ($analysisResults['speed'] >= 20 ? 'text-info' : 'text-danger') }}">
+                            <span class="metric-value {{ ($analysisResults['speed'] ?? 0) >= 25 ? 'text-success' : (($analysisResults['speed'] ?? 0) >= 20 ? 'text-info' : 'text-danger') }}">
                                 {{ $analysisResults['speed'] ?? 0 }} soal/mnt
                             </span>
                         </div>
@@ -321,59 +336,38 @@
             <div class="col-12">
                 <div class="performance-summary">
                     <h4 style="margin-top: 0; color: #2c3e50;">Tingkat Performa: 
-                        <span class="{{ $performanceLevel == 'Sangat Baik' ? 'text-success' : ($performanceLevel == 'Baik' ? 'text-info' : ($performanceLevel == 'Cukup' ? 'text-warning' : 'text-danger')) }}">
+                        <span class="{{ $levelColorClass }}">
                             {{ $performanceLevel }}
+                            @if($hasAttempts && $performanceScore !== null)
+                                (Skor {{ number_format((float) $performanceScore, 1, ',', '.') }}/100)
+                            @endif
                         </span>
                     </h4>
                     
+                    @if(!$hasAttempts)
+                        <p style="margin: 4px 0; font-size: 9px; color: #555;">
+                            {{ $evaluation['recommendation'] ?? 'Peserta belum menjawab satu soal pun pada Tes Kraepelin ini sehingga kelebihan, area perbaikan, dan rekomendasi performa belum dapat dianalisis.' }}
+                        </p>
+                    @else
                     <div class="row">
                         <div class="col-6">
                             <strong>Kelebihan:</strong>
                             <ul style="margin: 3px 0; padding-left: 15px; font-size: 9px;">
-                                @if($speedFactor >= 25)
-                                <li>Kecepatan kerja yang sangat baik</li>
-                                @endif
-                                @if($accuracyRate >= 80)
-                                <li>Tingkat akurasi yang tinggi</li>
-                                @endif
-                                @if($consistencyRate >= 80)
-                                <li>Konsistensi performa yang stabil</li>
-                                @endif
-                                @if($ausdeurFactor >= 80)
-                                <li>Daya tahan kerja yang baik</li>
-                                @endif
-                                @if($y50_minus_y0 > 0)
-                                <li>Performa meningkat di akhir tes</li>
-                                @endif
-                                @if($stabilityRate >= 80)
-                                <li>Stabilitas emosi yang baik selama tes</li>
-                                @endif
+                                @foreach($evaluation['strengths'] ?? [] as $item)
+                                    <li>{{ $item }}</li>
+                                @endforeach
                             </ul>
                         </div>
                         <div class="col-6">
                             <strong>Area Perbaikan:</strong>
                             <ul style="margin: 3px 0; padding-left: 15px; font-size: 9px;">
-                                @if($speedFactor < 20)
-                                <li>Perlu peningkatan kecepatan kerja</li>
-                                @endif
-                                @if($accuracyRate < 70)
-                                <li>Perlu meningkatkan ketelitian</li>
-                                @endif
-                                @if($consistencyRate < 70)
-                                <li>Perlu meningkatkan konsistensi</li>
-                                @endif
-                                @if($ausdeurFactor < 60)
-                                <li>Perlu meningkatkan daya tahan</li>
-                                @endif
-                                @if($skippedAnswers > 5)
-                                <li>Terlalu banyak soal yang dilewati</li>
-                                @endif
-                                @if($fatigueIndex > 20)
-                                <li>Tingkat kelelahan yang tinggi</li>
-                                @endif
+                                @foreach($evaluation['improvements'] ?? [] as $item)
+                                    <li>{{ $item }}</li>
+                                @endforeach
                             </ul>
                         </div>
                     </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -383,15 +377,7 @@
                 <div class="recommendation">
                     <h4 style="margin-top: 0; color: #2980b9;">REKOMENDASI</h4>
                     <p style="margin: 0; font-size: 9px;">
-                        @if($performanceLevel == 'Sangat Baik')
-                        Kandidat menunjukkan performa yang sangat baik di semua aspek. Sangat direkomendasikan untuk posisi yang membutuhkan ketelitian, kecepatan tinggi, dan ketahanan kerja. Cocok untuk posisi dengan tekanan tinggi dan deadline ketat.
-                        @elseif($performanceLevel == 'Baik')
-                        Kandidat memiliki performa yang baik dengan beberapa area yang masih dapat ditingkatkan. Direkomendasikan untuk berbagai posisi dengan supervisi yang memadai. Dapat ditempatkan di posisi yang membutuhkan konsistensi kerja.
-                        @elseif($performanceLevel == 'Cukup')
-                        Kandidat menunjukkan kemampuan yang cukup namun perlu pengembangan lebih lanjut. Disarankan untuk pelatihan tambahan sebelum penempatan. Cocok untuk posisi dengan tekanan kerja sedang.
-                        @else
-                        Kandidat memerlukan pembinaan dan pelatihan intensif sebelum dapat ditempatkan di posisi yang membutuhkan ketelitian tinggi. Disarankan untuk evaluasi ulang setelah program pengembangan.
-                        @endif
+                        {{ $evaluation['recommendation'] ?? '-' }}
                     </p>
                 </div>
             </div>

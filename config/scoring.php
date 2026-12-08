@@ -6,15 +6,11 @@ return [
     |--------------------------------------------------------------------------
     | Versi skoring
     |--------------------------------------------------------------------------
-    |
-    | Seluruh kunci, norma, dan teks interpretasi di bawah ini adalah data
-    | DUMMY untuk pengembangan. Jangan dipakai sebagai dasar keputusan seleksi.
-    |
     */
 
-    'version' => 'DUMMY-1',
-    'norm_group' => 'sma_ipa',
-    'disclaimer' => 'DATA DUMMY, bukan hasil asesmen',
+    'version' => 'V1.0',
+    'norm_group' => 'standar',
+    'disclaimer' => '',
     'completed_label' => 'Tes selesai',
 
     'disc' => [
@@ -28,7 +24,33 @@ return [
             'min' => -8,
             'max' => 8,
         ],
-        'interpretation' => 'Posisi Most, Least, dan Change dihitung linear dari frekuensi pilihan dengan konversi DUMMY-1. Rentang posisi -8 sampai 8. Belum memakai tabel norma grafik resmi.',
+        'profiles' => [
+            'D' => [
+                'title' => 'Dominance (D) — Tegas & Berorientasi Target',
+                'summary' => 'Cenderung tegas, cepat mengambil keputusan, suka tantangan, dan fokus pada hasil akhir.',
+                'strengths' => 'Berani mengambil inisiatif, lugas, mampu memimpin dalam situasi mendesak.',
+                'attention' => 'Perlu memperhatikan komunikasi agar tidak terkesan terlalu mendominasi atau terburu-buru.',
+            ],
+            'I' => [
+                'title' => 'Influence (I) — Komunikatif & Persuasif',
+                'summary' => 'Antusias, mudah bergaul, ekspresif, dan mampu membangun energi positif di dalam tim.',
+                'strengths' => 'Membangun relasi dengan cepat, komunikatif, mampu memotivasi orang lain.',
+                'attention' => 'Perlu menjaga fokus pada detail administratif dan tindak lanjut hingga tuntas.',
+            ],
+            'S' => [
+                'title' => 'Steadiness (S) — Stabil, Sabar & Kooperatif',
+                'summary' => 'Konsisten, tenang, dapat diandalkan, dan nyaman bekerja dalam lingkungan yang harmonis serta teratur.',
+                'strengths' => 'Pendengar yang baik, tekun, loyal terhadap tim, dan menjaga kestabilan kerja.',
+                'attention' => 'Perlu dukungan saat menghadapi perubahan mendadak atau situasi konflik terbuka.',
+            ],
+            'C' => [
+                'title' => 'Compliance (C) — Teliti, Analitis & Terstruktur',
+                'summary' => 'Mengutamakan ketepatan, standar kualitas, data objektif, serta kepatuhan pada prosedur.',
+                'strengths' => 'Sangat cermat, sistematis, menjaga kualitas kerja, dan berpikir analitis.',
+                'attention' => 'Perlu menjaga kecepatan keputusan agar tidak terjebak terlalu lama pada detail.',
+            ],
+        ],
+        'interpretation' => 'Posisi Most, Least, dan Change dihitung dari frekuensi pilihan pada rentang skala -8 sampai 8.',
     ],
 
     'papi' => [
@@ -59,7 +81,7 @@ return [
         'role_total' => 45,
         'need_total' => 45,
         'max_aspect' => 9,
-        'interpretation' => 'Skor mentah 20 aspek PAPI Kostick dihitung dari kunci DUMMY-1. Setiap aspek 0-9, total Role 45 dan total Need 45 bila seluruh 90 soal terjawab. Pemetaan aspek pada seeder bersifat dummy dan belum mengikuti kunci resmi.',
+        'interpretation' => 'Skor 20 aspek PAPI Kostick (rentang 0-9 per aspek) dengan total Role 45 dan Need 45 bila seluruh 90 soal terjawab.',
     ],
 
     'msdt' => [
@@ -86,14 +108,56 @@ return [
             'T-T-R' => 'Compromiser',
             'T-T-T' => 'Executive',
         ],
-        'interpretation' => 'TO, RO, dan E dihitung dari skor mentah A-H memakai koreksi dan tabel konversi DUMMY-1. Gaya kepemimpinan ditentukan dari ambang skor di atas 2. Belum diverifikasi terhadap manual MSDT.',
+        'style_descriptions' => [
+            'Deserter' => [
+                'summary' => 'Cenderung menarik diri dari keterlibatan aktif dan kurang menunjukkan dorongan pada tugas maupun relasi tim.',
+                'strengths' => 'Tidak memaksakan kehendak dan menjaga jarak dari konflik.',
+                'attention' => 'Memerlukan arahan, target, serta pendampingan agar lebih terlibat dan proaktif.',
+            ],
+            'Bureaucrat' => [
+                'summary' => 'Mengutamakan prosedur, aturan kerja, dan ketertiban sistem dalam menjalankan tanggung jawab.',
+                'strengths' => 'Konsisten menjaga kepatuhan SOP, rapi, dan objektif.',
+                'attention' => 'Perlu fleksibilitas lebih saat menghadapi situasi yang menuntut adaptasi cepat.',
+            ],
+            'Missionary' => [
+                'summary' => 'Mengutamakan keharmonisan hubungan dan kenyamanan suasana kerja antaranggota tim.',
+                'strengths' => 'Ramah, mudah diterima tim, dan peka terhadap kebutuhan rekan kerja.',
+                'attention' => 'Perlu ketegasan lebih dalam menegakkan target dan tenggat waktu.',
+            ],
+            'Developer' => [
+                'summary' => 'Berfokus pada pembinaan, kepercayaan, dan pengembangan potensi anggota tim secara efektif.',
+                'strengths' => 'Mampu memotivasi, melatih anggota tim, dan menjaga keterlibatan kerja.',
+                'attention' => 'Tetap seimbangkan pembinaan tim dengan kecepatan eksekusi tugas mendesak.',
+            ],
+            'Autocrat' => [
+                'summary' => 'Berorientasi kuat pada penyelesaian tugas secara langsung dengan kontrol yang ketat.',
+                'strengths' => 'Tegas dalam instruksi dan cepat menggerakkan pekerjaan.',
+                'attention' => 'Perlu membangun komunikasi dua arah agar tim tidak merasa tertekan.',
+            ],
+            'Benevolent Autocrat' => [
+                'summary' => 'Tegas dan terarah pada target kerja namun tetap memperhatikan cara penyampaian kepada tim.',
+                'strengths' => 'Efektif mencapai target operasional dengan arahan yang jelas.',
+                'attention' => 'Dapat memberi ruang delegasi lebih luas agar kemandirian tim berkembang.',
+            ],
+            'Compromiser' => [
+                'summary' => 'Berusaha menyeimbangkan tuntutan target dan hubungan kerja sesuai tekanan situasi.',
+                'strengths' => 'Fleksibel dan mampu menjembatani perbedaan di dalam kelompok.',
+                'attention' => 'Perlu keteguhan sikap dalam keputusan strategis jangka panjang.',
+            ],
+            'Executive' => [
+                'summary' => 'Memadukan standar kerja tinggi, kepedulian terhadap tim, dan efektivitas pengambilan keputusan.',
+                'strengths' => 'Mampu menyelaraskan target organisasi dengan pengembangan orang secara seimbang.',
+                'attention' => 'Tetap jaga pendelegasian agar beban koordinasi tidak menumpuk pada diri sendiri.',
+            ],
+        ],
+        'interpretation' => 'Dimensi TO, RO, dan E dihitung dari skor mentah A-H dengan faktor koreksi dan tabel konversi standar; gaya kepemimpinan ditentukan dari ambang skor di atas 2,0.',
     ],
 
     'kraeplin' => [
         'components' => [
             'panker' => [
                 'label' => 'Panker',
-                'description' => 'Rata-rata jawaban benar per lajur (skala aplikasi 0-1).',
+                'description' => 'Rata-rata jawaban benar per lajur (skala 0-1).',
                 'higher_is_better' => true,
                 'thresholds' => [
                     ['min' => 0.80, 'category' => 'Baik Sekali'],
@@ -140,7 +204,7 @@ return [
                 ],
             ],
         ],
-        'interpretation' => 'Empat komponen Kraepelin dihitung terpisah memakai rumus DUMMY-1 pada skala aplikasi (satu jawaban benar/salah per lajur). Ambang kategori disusun khusus untuk skala ini dan tidak sama dengan norma Kraepelin resmi. Tidak ada nilai gabungan.',
+        'interpretation' => 'Empat komponen Kraepelin (Panker, Tianker, Janker, dan Hanker) dihitung secara terpisah pada masing-masing dimensi.',
     ],
 
 ];

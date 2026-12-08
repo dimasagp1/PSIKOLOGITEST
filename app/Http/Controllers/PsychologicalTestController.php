@@ -187,12 +187,14 @@ abstract class PsychologicalTestController extends Controller
         }
 
         $request->validate([
-            'answers' => 'required|array',
+            'answers' => 'present|array',
         ]);
 
-        $result = PsychologicalTestResult::where('test_assignment_id', $assignment->id)
-            ->where('status', 'in_progress')
-            ->firstOrFail();
+        $result = PsychologicalTestResult::where('test_assignment_id', $assignment->id)->firstOrFail();
+
+        if ($result->status === 'completed') {
+            return response()->json(['success' => true, 'completed' => true]);
+        }
 
         $answers = array_replace(
             $result->answers ?? [],
@@ -211,56 +213,67 @@ abstract class PsychologicalTestController extends Controller
         }
 
         $request->validate([
-            'answers' => 'required|array',
+            'answers' => 'present|array',
         ]);
-
-        $result = PsychologicalTestResult::where('test_assignment_id', $assignment->id)
-            ->where('status', 'in_progress')
-            ->firstOrFail();
 
         $questions = $this->questions();
-        $expired = $this->remainingSeconds($result) === 0;
-        $answers = array_replace(
-            $result->answers ?? [],
-            $this->sanitizeAnswers($request->input('answers', []), $questions)
-        );
+        $incomingAnswers = $request->input('answers', []);
 
-        // Saat waktu habis, jawaban tetap dikumpulkan otomatis tanpa validasi tambahan.
-        // Validasi P != K hanya dipakai untuk submit manual oleh peserta.
-        if (!$expired && ($error = $this->validateAnswers($answers, $questions))) {
+        return \DB::transaction(function () use ($assignment, $questions, $incomingAnswers) {
+            $result = PsychologicalTestResult::where('test_assignment_id', $assignment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($result->status === 'completed') {
+                return response()->json([
+                    'success' => true,
+                    'redirect' => route('test.' . $this->testType() . '.result', $assignment),
+                ]);
+            }
+
+            $expired = $this->remainingSeconds($result) === 0;
+            $answers = array_replace(
+                $result->answers ?? [],
+                $this->sanitizeAnswers($incomingAnswers, $questions)
+            );
+
+            // Saat waktu habis, jawaban tetap dikumpulkan otomatis tanpa validasi tambahan.
+            // Validasi P != K hanya dipakai untuk submit manual oleh peserta.
+            if (!$expired && ($error = $this->validateAnswers($answers, $questions))) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $error,
+                ], 422);
+            }
+
+            $calculation = $this->score($answers, $questions);
+            $interpretation = $calculation['interpretation'];
+
+            if ($expired) {
+                $interpretation = 'Dikumpulkan setelah batas waktu. ' . $interpretation;
+            }
+
+            $result->update([
+                'answers' => $answers,
+                'status' => 'completed',
+                'validation_status' => 'unvalidated',
+                'final_score' => $calculation['final_score'],
+                'interpretation' => $interpretation,
+                'completed_at' => now(),
+            ]);
+
+            $assignment->update([
+                'status' => 'completed',
+                'completed_at' => now(),
+            ]);
+
+            Auth::user()->refreshTestStatus();
+
             return response()->json([
-                'success' => false,
-                'message' => $error,
-            ], 422);
-        }
-
-        $calculation = $this->score($answers, $questions);
-        $interpretation = $calculation['interpretation'];
-
-        if ($expired) {
-            $interpretation = 'Dikumpulkan setelah batas waktu. ' . $interpretation;
-        }
-
-        $result->update([
-            'answers' => $answers,
-            'status' => 'completed',
-            'validation_status' => 'unvalidated',
-            'final_score' => $calculation['final_score'],
-            'interpretation' => $interpretation,
-            'completed_at' => now(),
-        ]);
-
-        $assignment->update([
-            'status' => 'completed',
-            'completed_at' => now(),
-        ]);
-
-        Auth::user()->refreshTestStatus();
-
-        return response()->json([
-            'success' => true,
-            'redirect' => route('test.' . $this->testType() . '.result', $assignment),
-        ]);
+                'success' => true,
+                'redirect' => route('test.' . $this->testType() . '.result', $assignment),
+            ]);
+        });
     }
 
     public function result(TestAssignment $assignment)

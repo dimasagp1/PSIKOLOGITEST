@@ -104,6 +104,14 @@
     </div>
 </div>
     </main>
+
+    <div id="ktTimeoutOverlay" class="kt-timeout-overlay" role="status" aria-live="assertive" style="display: none;">
+        <div class="kt-timeout-card">
+            <div class="kt-timeout-spinner" aria-hidden="true"></div>
+            <h2 class="kt-timeout-title">Waktu Pengerjaan Habis</h2>
+            <p class="kt-timeout-copy">Sedang menyimpan jawaban Anda dan mengarahkan ke halaman status tes...</p>
+        </div>
+    </div>
 </div>
 @endsection
 
@@ -205,6 +213,41 @@
         margin: 0 2px;
     }
 
+    .kt-timeout-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 2100;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(36, 33, 30, 0.45);
+        backdrop-filter: blur(2px);
+    }
+    .kt-timeout-card {
+        width: 100%;
+        max-width: 400px;
+        padding: 24px 22px;
+        border: 1px solid var(--dash-accent-line);
+        border-top: 3px solid var(--dash-accent);
+        border-radius: 12px;
+        background: var(--dash-raised);
+        text-align: center;
+        box-shadow: 0 12px 28px rgba(36, 33, 30, 0.16);
+    }
+    .kt-timeout-spinner {
+        width: 34px;
+        height: 34px;
+        margin: 0 auto 14px;
+        border: 3px solid var(--dash-accent-soft);
+        border-top-color: var(--dash-accent);
+        border-radius: 50%;
+        animation: kt-spin 0.8s linear infinite;
+    }
+    .kt-timeout-title { margin: 0; font-size: 17px; font-weight: 600; color: var(--dash-ink); }
+    .kt-timeout-copy { margin: 6px 0 0; font-size: 13px; color: var(--dash-muted); line-height: 1.45; }
+    @keyframes kt-spin { to { transform: rotate(360deg); } }
+
     @media (max-width: 600px) {
         .kt-topbar-inner { gap: 8px; min-height: 0; }
         .kt-brand { display: inline-flex; align-items: center; }
@@ -220,10 +263,14 @@
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
-let totalTimeRemaining = {{ $session->time_remaining }};
-let questionTimeRemaining = {{ $session->getRemainingTimeForCurrentQuestion() }};
+let totalTimeRemaining = {{ (int) ($remainingTotalSeconds ?? $session->time_remaining) }};
+let questionTimeRemaining = {{ (int) $session->getRemainingTimeForCurrentQuestion() }};
+let totalDeadlineMs = Date.now() + (totalTimeRemaining * 1000);
+let questionDeadlineMs = Date.now() + (questionTimeRemaining * 1000);
 let totalTimerInterval;
 let questionTimerInterval;
+let syncTimeInterval;
+let autoSkipCheckInterval;
 let totalQuestions = {{ count($session->current_test_data) }};
 let currentQuestion = {{ $session->current_position }};
 const QUESTION_TIME_LIMIT = 15;
@@ -232,30 +279,62 @@ const KRAEPLIN_STATUS_URL = @json($session->test_assignment_id ? route('test.kra
 let isProcessing = false;
 let testCompleted = false;
 
+function showTimeoutOverlay(visible) {
+    const overlay = document.getElementById('ktTimeoutOverlay');
+    if (overlay) {
+        overlay.style.display = visible ? 'flex' : 'none';
+    }
+}
+
+function finishOnTimeUp() {
+    testCompleted = true;
+    clearAllIntervals();
+    disableAllButtons();
+    showTimeoutOverlay(true);
+
+    const minDisplay = new Promise(resolve => setTimeout(resolve, 900));
+    const saveRequest = submitTimeUpdate(0).then(response => {
+        if (!response.ok) {
+            throw new Error('HTTP ' + response.status);
+        }
+        return response.json();
+    });
+
+    Promise.all([saveRequest, minDisplay])
+        .then(([data]) => {
+            window.location.href = (data && data.status_url) ? data.status_url : KRAEPLIN_STATUS_URL;
+        })
+        .catch(() => {
+            showTimeoutOverlay(false);
+            Swal.fire({
+                icon: 'warning',
+                title: 'Waktu Habis',
+                text: 'Gagal menyimpan hasil tes secara otomatis. Periksa koneksi Anda lalu coba lagi.',
+                confirmButtonText: 'Coba Simpan Ulang',
+                allowOutsideClick: false,
+                allowEscapeKey: false
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    finishOnTimeUp();
+                }
+            });
+        });
+}
+
 function updateTotalTimer() {
+    totalTimeRemaining = Math.max(0, Math.ceil((totalDeadlineMs - Date.now()) / 1000));
     const minutes = Math.floor(totalTimeRemaining / 60);
     const seconds = totalTimeRemaining % 60;
     document.getElementById('total-timer').textContent = 
         `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
     
     if (totalTimeRemaining <= 0 && !testCompleted) {
-        testCompleted = true;
-        clearAllIntervals();
-        disableAllButtons();
-        submitTimeUpdate(0)
-            .then(response => response.json())
-            .then(data => {
-                window.location.href = (data && data.status_url) ? data.status_url : KRAEPLIN_STATUS_URL;
-            })
-            .catch(() => {
-                window.location.href = KRAEPLIN_STATUS_URL;
-            });
-    } else {
-        totalTimeRemaining--;
+        finishOnTimeUp();
     }
 }
 
 function updateQuestionTimer() {
+    questionTimeRemaining = Math.max(0, Math.ceil((questionDeadlineMs - Date.now()) / 1000));
     document.getElementById('question-timer').textContent = questionTimeRemaining;
     
     // Update color based on remaining time
@@ -270,14 +349,14 @@ function updateQuestionTimer() {
     
     if (questionTimeRemaining <= 0 && !isProcessing && !testCompleted) {
         autoSkipQuestion();
-    } else {
-        questionTimeRemaining--;
     }
 }
 
 function clearAllIntervals() {
     if (totalTimerInterval) clearInterval(totalTimerInterval);
     if (questionTimerInterval) clearInterval(questionTimerInterval);
+    if (syncTimeInterval) clearInterval(syncTimeInterval);
+    if (autoSkipCheckInterval) clearInterval(autoSkipCheckInterval);
 }
 
 function autoSkipQuestion() {
@@ -540,6 +619,10 @@ function handleTestCompletion(data) {
 function handleNextQuestion(data) {
     currentQuestion = data.next_position;
     questionTimeRemaining = QUESTION_TIME_LIMIT;
+    questionDeadlineMs = Date.now() + (QUESTION_TIME_LIMIT * 1000);
+    if (typeof data.time_remaining === 'number') {
+        totalDeadlineMs = Math.min(totalDeadlineMs, Date.now() + (data.time_remaining * 1000));
+    }
     updateProgress();
     
     // Reset form
@@ -620,8 +703,20 @@ function checkAutoSkipFromServer() {
     if (isProcessing || testCompleted) return;
     
     fetch('{{ route("test.check-auto-skip") }}')
-    .then(response => response.json())
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('HTTP ' + response.status);
+        }
+        return response.json();
+    })
     .then(data => {
+        if (data.completed) {
+            handleTestCompletion(data);
+            return;
+        }
+        if (typeof data.total_time_remaining === 'number') {
+            totalDeadlineMs = Math.min(totalDeadlineMs, Date.now() + (data.total_time_remaining * 1000));
+        }
         if (data.should_skip && !isProcessing && !testCompleted) {
             autoSkipQuestion();
         }
@@ -675,53 +770,30 @@ window.addEventListener('beforeunload', function (e) {
     if (totalTimeRemaining > 0 && !testCompleted) {
         e.preventDefault();
         e.returnValue = 'PERINGATAN: Tes masih berlangsung. Jika Anda meninggalkan halaman sekarang, progress tes mungkin akan hilang dan jawaban tidak tersimpan!';
-        
-        // Tampilkan alert konfirmasi tambahan
-        Swal.fire({
-            icon: 'warning',
-            title: 'Tes Masih Berlangsung!',
-            html: `
-                <p>Anda sedang dalam proses mengerjakan tes.</p>
-                <p><strong class="text-danger">Jika Anda meninggalkan halaman sekarang, jawaban Anda mungkin tidak tersimpan!</strong></p>
-                <p>Apakah Anda yakin ingin meninggalkan halaman?</p>
-            `,
-            showCancelButton: true,
-            confirmButtonText: 'Ya, Tinggalkan',
-            cancelButtonText: 'Lanjutkan Tes',
-            confirmButtonColor: '#dc3545',
-            cancelButtonColor: '#28a745'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                // Izinkan user meninggalkan halaman
-                window.removeEventListener('beforeunload', arguments.callee);
-                window.location.reload();
-            }
-        });
-        
         return e.returnValue;
     }
 });
 
 // Initialize
 document.addEventListener('DOMContentLoaded', function() {
-    // Start timers
-    totalTimerInterval = setInterval(updateTotalTimer, 1000);
-    questionTimerInterval = setInterval(updateQuestionTimer, 1000);
-    
     // Update timers display
     updateTotalTimer();
     updateQuestionTimer();
     updateProgress();
+
+    // Start timers
+    totalTimerInterval = setInterval(updateTotalTimer, 1000);
+    questionTimerInterval = setInterval(updateQuestionTimer, 1000);
     
     // Update server every 30 seconds for total time
-    setInterval(() => {
+    syncTimeInterval = setInterval(() => {
         if (totalTimeRemaining > 0 && !isProcessing && !testCompleted) {
             submitTimeUpdate(totalTimeRemaining);
         }
     }, 30000);
     
     // Check for auto-skip from server every second
-    setInterval(checkAutoSkipFromServer, 1000);
+    autoSkipCheckInterval = setInterval(checkAutoSkipFromServer, 1000);
     
     // Focus on input
     document.getElementById('answer-input').focus();

@@ -4,25 +4,30 @@
     $meta = $scoring['meta'] ?? [];
     $components = $scoring['components'] ?? [];
     $series = $scoring['series'] ?? [];
+    $rawTestData = is_array($test->test_data) ? $test->test_data : [];
+    $hideHeader = $hideHeader ?? false;
 @endphp
 
-<div class="scoring-shell" style="margin-bottom: 18px;">
-    <div class="scoring-banner">
-        <strong>{{ config('scoring.disclaimer') }}</strong>
-        <span>Empat komponen dihitung terpisah, tanpa nilai gabungan.</span>
-        <span class="scoring-version">{{ $meta['norm_version'] ?? config('scoring.version') }} &middot; {{ $meta['norm_group'] ?? config('scoring.norm_group') }}</span>
-    </div>
-
-    <div class="scoring-head">
-        <div>
-            <h2 class="scoring-title">Skoring Kraepelin</h2>
-            <p class="scoring-subtitle">{{ $test->user->name }} &middot; {{ $test->user->email }}</p>
+<section class="scoring-shell" aria-label="Skoring empat komponen Kraepelin">
+    @if(!$hideHeader)
+        <div class="scoring-head">
+            <div>
+                <h2 class="scoring-title">Skoring Kraepelin</h2>
+                <p class="scoring-subtitle">{{ $test->user->name }} &middot; {{ $test->user->email }}</p>
+            </div>
+            <div class="scoring-meta">
+                <strong>{{ $test->created_at?->format('d M Y, H:i') ?? '-' }}</strong>
+                <span>{{ $test->correct_answers }}/50 jawaban benar</span>
+            </div>
         </div>
-        <div class="scoring-meta">
-            <strong>{{ $test->created_at?->format('d M Y, H:i') ?? '-' }}</strong>
-            <span>{{ $test->correct_answers }}/50 jawaban benar</span>
+    @else
+        <div class="scoring-head" style="margin-bottom: 12px;">
+            <div>
+                <h2 class="scoring-title" style="font-size: 17px;">Skoring Kraepelin (Panker, Tianker, Janker, Hanker)</h2>
+                <p class="scoring-subtitle">Empat indikator performa dasar dari deret 50 soal.</p>
+            </div>
         </div>
-    </div>
+    @endif
 
     @if(!empty($components))
         <div class="scoring-grid">
@@ -46,25 +51,30 @@
                             {{ number_format($value, 3, ',', '.') }}
                         @endif
                     </div>
-                    <p class="scoring-caption">{{ $component['category'] }}</p>
+                    <p class="scoring-caption" style="color: #24211E; font-weight: 600;">{{ $component['category'] }}</p>
                     <div class="scoring-bar" style="margin-top: 8px;">
                         <span style="width: {{ min(100, max(0, $barWidth)) }}%"></span>
                     </div>
-                    <p class="scoring-caption" style="margin-top: 8px;">{{ $component['description'] }}</p>
+                    <p class="scoring-caption" style="margin-top: 8px; color: #57504A;">{{ $component['description'] }}</p>
                 </div>
             @endforeach
         </div>
 
         <div class="scoring-section">
-            <h3>Jawaban benar per lajur</h3>
-            <div class="scoring-series">
+            <h3>Jawaban benar per soal (1&ndash;50)</h3>
+            <div class="scoring-series" role="img" aria-label="Grafik batang jawaban benar per soal dari nomor 1 hingga 50">
                 @foreach($series as $index => $value)
-                    <i class="{{ $value ? 'on' : '' }}" style="height: {{ $value ? 100 : 16 }}%" title="Lajur {{ $index + 1 }}: {{ $value ? 'benar' : 'salah/terlewat' }}"></i>
+                    @php
+                        $item = $rawTestData[$index] ?? [];
+                        $isSkipped = (bool) ($item['skipped'] ?? false) || ($item['user_answer'] ?? null) === null;
+                        $statusText = $value ? 'Benar' : ($isSkipped ? 'Dilewati' : 'Salah');
+                    @endphp
+                    <i class="{{ $value ? 'on' : '' }}" style="height: {{ $value ? 100 : 18 }}%" title="Soal {{ $index + 1 }}: {{ $statusText }}"></i>
                 @endforeach
             </div>
             <div class="scoring-legend">
                 <span><i class="on"></i>Benar</span>
-                <span><i></i>Salah atau terlewat</span>
+                <span><i></i>Salah atau dilewati</span>
             </div>
         </div>
     @else
@@ -72,6 +82,6 @@
     @endif
 
     @if(!empty($scoring['interpretation']))
-        <p class="scoring-note">{{ $scoring['interpretation'] }}</p>
+        <p class="scoring-note" style="color: #57504A;">{{ $scoring['interpretation'] }}</p>
     @endif
-</div>
+</section>

@@ -88,12 +88,86 @@ class TestController extends Controller
         return redirect()->route('test.take');
     }
 
+    private function remainingTotalSeconds(TestSession $session): int
+    {
+        $totalSeconds = (int) ($session->total_test_time ?: 720);
+        $deadline = $session->created_at
+            ? $session->created_at->copy()->addSeconds($totalSeconds)
+            : now()->addSeconds((int) $session->time_remaining);
+
+        $serverRemaining = max(0, $deadline->getTimestamp() - now()->getTimestamp());
+
+        return min((int) $session->time_remaining, $serverRemaining);
+    }
+
+    private function statusUrlForSession(TestSession $session): string
+    {
+        return $session->test_assignment_id
+            ? route('test.kraeplin.result', $session->test_assignment_id)
+            : route('test.status');
+    }
+
+    private function completedSessionResponse(TestSession $session)
+    {
+        return response()->json([
+            'success' => true,
+            'completed' => true,
+            'message' => 'Tes berhasil disimpan! Jawaban Anda sudah dikumpulkan.',
+            'status_url' => $this->statusUrlForSession($session),
+        ]);
+    }
+
+    private function latestActiveOrCompletedSession(int $userId): TestSession
+    {
+        $active = TestSession::where('user_id', $userId)
+            ->where('is_completed', false)
+            ->latest('id')
+            ->first();
+
+        if ($active) {
+            return $active;
+        }
+
+        return TestSession::where('user_id', $userId)
+            ->latest('id')
+            ->firstOrFail();
+    }
+
     public function takeTest()
     {
         $user = Auth::user();
         $session = TestSession::where('user_id', $user->id)
             ->where('is_completed', false)
-            ->firstOrFail();
+            ->latest('id')
+            ->first();
+
+        if (!$session) {
+            $completedAssignment = $user->testAssignments()
+                ->where('test_type', 'kraeplin')
+                ->where('status', 'completed')
+                ->latest('completed_at')
+                ->first();
+
+            if ($completedAssignment) {
+                return redirect()->route('test.kraeplin.result', $completedAssignment);
+            }
+
+            return redirect()->route('test.index');
+        }
+
+        $remainingTotalSeconds = $this->remainingTotalSeconds($session);
+
+        if ($remainingTotalSeconds <= 0) {
+            $this->completeTest($session);
+            $session->refresh();
+
+            if ($session->is_completed) {
+                return redirect($this->statusUrlForSession($session));
+            }
+
+            return redirect()->route('test.index')
+                ->with('error', 'Waktu tes sudah habis, namun hasil belum berhasil disimpan. Silakan coba lagi.');
+        }
 
         // Update waktu terakhir soal ditampilkan
         if (!$session->last_question_displayed_at) {
@@ -101,8 +175,8 @@ class TestController extends Controller
                 'last_question_displayed_at' => Carbon::now()
             ]);
         }
-            
-        return view('test.take', compact('session'));
+
+        return view('test.take', compact('session', 'remainingTotalSeconds'));
     }
 
     public function submitAnswer(Request $request)
@@ -110,22 +184,34 @@ class TestController extends Controller
         $request->validate([
             'answer' => 'required|integer|min:2|max:18'
         ]);
-        
+
         $user = Auth::user();
-        $session = TestSession::where('user_id', $user->id)
-            ->where('is_completed', false)
-            ->firstOrFail();
-            
+        $session = $this->latestActiveOrCompletedSession($user->id);
+
+        if ($session->is_completed) {
+            return $this->completedSessionResponse($session);
+        }
+
+        if ($this->remainingTotalSeconds($session) <= 0) {
+            return $this->completeTest($session);
+        }
+
         return $this->processAnswer($session, $request->answer);
     }
 
     public function skipQuestion()
     {
         $user = Auth::user();
-        $session = TestSession::where('user_id', $user->id)
-            ->where('is_completed', false)
-            ->firstOrFail();
-            
+        $session = $this->latestActiveOrCompletedSession($user->id);
+
+        if ($session->is_completed) {
+            return $this->completedSessionResponse($session);
+        }
+
+        if ($this->remainingTotalSeconds($session) <= 0) {
+            return $this->completeTest($session);
+        }
+
         return $this->processAnswer($session, null, true);
     }
 
@@ -162,7 +248,7 @@ class TestController extends Controller
         }
         
         // Hitung waktu yang digunakan untuk soal ini
-        $timeTaken = $session->getRemainingTimeForCurrentQuestion();
+        $timeTaken = $session->getElapsedTimeForCurrentQuestion();
         
         // Update jawaban user dengan logging detail
         if ($skipped) {
@@ -225,9 +311,17 @@ class TestController extends Controller
     public function checkAutoSkip()
     {
         $user = Auth::user();
-        $session = TestSession::where('user_id', $user->id)
-            ->where('is_completed', false)
-            ->firstOrFail();
+        $session = $this->latestActiveOrCompletedSession($user->id);
+
+        if ($session->is_completed) {
+            return $this->completedSessionResponse($session);
+        }
+
+        $remainingTotalSeconds = $this->remainingTotalSeconds($session);
+        if ($remainingTotalSeconds <= 0) {
+            \Log::info("Total time expired during checkAutoSkip, completing test");
+            return $this->completeTest($session);
+        }
 
         if ($session->shouldSkipToNextQuestion()) {
             \Log::info("Auto-skip triggered for position: " . $session->current_position);
@@ -238,7 +332,7 @@ class TestController extends Controller
             'success' => true,
             'should_skip' => false,
             'remaining_time_for_question' => $session->getRemainingTimeForCurrentQuestion(),
-            'total_time_remaining' => $session->time_remaining
+            'total_time_remaining' => $remainingTotalSeconds,
         ]);
     }
 
@@ -258,9 +352,11 @@ class TestController extends Controller
     public function completeTestManual(Request $request)
     {
         $user = Auth::user();
-        $session = TestSession::where('user_id', $user->id)
-            ->where('is_completed', false)
-            ->firstOrFail();
+        $session = $this->latestActiveOrCompletedSession($user->id);
+
+        if ($session->is_completed) {
+            return $this->completedSessionResponse($session);
+        }
 
         \Log::info("Manual test completion triggered by user");
 
@@ -284,26 +380,27 @@ class TestController extends Controller
             $num1 = $item['number1'] ?? '?';
             $num2 = $item['number2'] ?? '?';
             $correct = $item['correct_answer'] ?? '?';
-            $userAnswer = $item['user_answer'] ?? 'NULL';
-            $isCorrect = $item['is_correct'] ?? false;
-            $skipped = $item['skipped'] ?? false;
-            
-            // Validasi data setiap soal
-            if (!isset($item['skipped'])) {
-                $testData[$index]['skipped'] = false;
-                $skipped = false;
-            }
-            
-            if ($skipped) {
+            $userAnswer = $item['user_answer'] ?? null;
+            $isCorrect = (bool) ($item['is_correct'] ?? false);
+            $skipped = (bool) ($item['skipped'] ?? false);
+            $userAnswerLabel = $userAnswer ?? 'NULL';
+
+            // Soal yang belum pernah dijawab (user_answer === null) dicatat sebagai dilewati, bukan salah
+            if ($skipped || $userAnswer === null) {
+                $testData[$index]['skipped'] = true;
+                $testData[$index]['is_correct'] = false;
+                $testData[$index]['score'] = 0;
                 $skippedAnswers++;
                 \Log::info("Soal {$index}: {$num1} + {$num2} = {$correct} | USER: SKIPPED");
             } elseif ($isCorrect) {
+                $testData[$index]['skipped'] = false;
                 $correctAnswers++;
                 $totalScore++;
-                \Log::info("Soal {$index}: {$num1} + {$num2} = {$correct} | USER: {$userAnswer} ✅ CORRECT");
+                \Log::info("Soal {$index}: {$num1} + {$num2} = {$correct} | USER: {$userAnswerLabel} ✅ CORRECT");
             } else {
+                $testData[$index]['skipped'] = false;
                 $wrongAnswers++;
-                \Log::info("Soal {$index}: {$num1} + {$num2} = {$correct} | USER: {$userAnswer} ❌ WRONG");
+                \Log::info("Soal {$index}: {$num1} + {$num2} = {$correct} | USER: {$userAnswerLabel} ❌ WRONG");
             }
         }
         
@@ -319,39 +416,51 @@ class TestController extends Controller
         }
         
         try {
-            // Simpan hasil tes dengan transaction untuk memastikan konsistensi
+            // Simpan hasil tes dengan transaction & row lock untuk mencegah duplikasi
             \DB::transaction(function () use ($session, $testData, $correctAnswers, $wrongAnswers, $skippedAnswers, $totalScore) {
+                $lockedSession = TestSession::where('id', $session->id)->lockForUpdate()->first();
+                if (!$lockedSession || $lockedSession->is_completed) {
+                    return;
+                }
+
+                $totalTestTime = (int) ($lockedSession->total_test_time ?: 720);
+                $elapsed = $lockedSession->created_at
+                    ? $lockedSession->created_at->diffInSeconds(now())
+                    : ($totalTestTime - (int) $lockedSession->time_remaining);
+                $completionTime = max(0, min($totalTestTime, (int) $elapsed));
+
                 // Simpan ke KraeplinTest
                 $kraeplinTest = KraeplinTest::create([
-                    'user_id' => $session->user_id,
-                    'test_assignment_id' => $session->test_assignment_id,
+                    'user_id' => $lockedSession->user_id,
+                    'test_assignment_id' => $lockedSession->test_assignment_id,
                     'test_data' => $testData,
                     'total_score' => $totalScore,
                     'correct_answers' => $correctAnswers,
                     'wrong_answers' => $wrongAnswers,
                     'skipped_answers' => $skippedAnswers,
-                    'completion_time' => $session->total_test_time - $session->time_remaining,
+                    'completion_time' => $completionTime,
                     'analysis_results' => [],
                     'detailed_analysis' => []
                 ]);
-                
+
                 \Log::info("KraeplinTest created - ID: {$kraeplinTest->id}");
-                
+
                 // Hitung analisis
                 $analysis = $kraeplinTest->calculateAnalysis();
                 \Log::info("Analysis calculated");
-                
+
                 // Update session sebagai completed
-                $session->is_completed = true;
-                $session->save();
-                
+                $lockedSession->time_remaining = max(0, $totalTestTime - $completionTime);
+                $lockedSession->is_completed = true;
+                $lockedSession->save();
+
                 // Update user status
-                $user = $session->user;
+                $user = $lockedSession->user;
                 $user->has_taken_test = true;
                 $user->save();
 
-                if ($session->test_assignment_id) {
-                    $assignment = TestAssignment::find($session->test_assignment_id);
+                if ($lockedSession->test_assignment_id) {
+                    $assignment = TestAssignment::find($lockedSession->test_assignment_id);
 
                     if ($assignment) {
                         $assignment->update([
@@ -362,29 +471,20 @@ class TestController extends Controller
 
                     $user->refreshTestStatus();
                 }
-                
+
                 \Log::info("=== COMPLETE TEST END ===");
                 \Log::info("User {$user->name} completed test successfully");
-                
+
                 // Validasi data yang disimpan
                 $validation = $kraeplinTest->validateTestData();
                 \Log::info("Data validation result:", $validation);
-                
+
                 // Log detail untuk debugging
                 $this->logTestDetails($kraeplinTest);
             });
-            
-            $statusUrl = $session->test_assignment_id
-                ? route('test.kraeplin.result', $session->test_assignment_id)
-                : route('test.status');
 
-            return response()->json([
-                'success' => true,
-                'completed' => true,
-                'message' => 'Tes berhasil disimpan! Jawaban Anda sudah dikumpulkan.',
-                'status_url' => $statusUrl,
-            ]);
-            
+            return $this->completedSessionResponse($session);
+
         } catch (\Exception $e) {
             \Log::error("Error saving test: " . $e->getMessage());
             \Log::error("Stack trace: " . $e->getTraceAsString());
@@ -414,7 +514,7 @@ class TestController extends Controller
         
         foreach ($testData as $index => $question) {
             $status = 'UNKNOWN';
-            if ($question['skipped'] ?? false) {
+            if (($question['skipped'] ?? false) || ($question['user_answer'] ?? null) === null) {
                 $calculatedSkipped++;
                 $status = 'SKIPPED';
             } elseif ($question['is_correct'] ?? false) {
@@ -438,19 +538,27 @@ class TestController extends Controller
     public function updateTime(Request $request)
     {
         $user = Auth::user();
-        $session = TestSession::where('user_id', $user->id)
-            ->where('is_completed', false)
-            ->firstOrFail();
-            
-        $session->time_remaining = $request->time_remaining;
+        $session = $this->latestActiveOrCompletedSession($user->id);
+
+        if ($session->is_completed) {
+            return $this->completedSessionResponse($session);
+        }
+
+        $requested = max(0, (int) $request->input('time_remaining', 0));
+        $effectiveRemaining = min($requested, $this->remainingTotalSeconds($session));
+
+        $session->time_remaining = $effectiveRemaining;
         $session->save();
-        
-        if ($request->time_remaining <= 0) {
+
+        if ($effectiveRemaining <= 0) {
             \Log::info("Time expired, completing test");
             return $this->completeTest($session);
         }
-        
-        return response()->json(['success' => true]);
+
+        return response()->json([
+            'success' => true,
+            'total_time_remaining' => $effectiveRemaining,
+        ]);
     }
 
     // Method status untuk user (bukan results)
@@ -503,6 +611,10 @@ class TestController extends Controller
 
         $kraeplinTest = $assignment->kraeplinTest
             ?? KraeplinTest::where('user_id', Auth::id())->latest()->first();
+
+        if ($kraeplinTest) {
+            $kraeplinTest->ensureAnalysisCalculated();
+        }
 
         $assignments = Auth::user()->testAssignments()
             ->where('status', '!=', 'cancelled')

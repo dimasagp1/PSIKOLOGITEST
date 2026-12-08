@@ -54,22 +54,63 @@ class KraeplinTest extends Model
             $this->fixInconsistentData();
         }
 
-        $totalQuestions = 50;
-        $attemptedQuestions = $this->correct_answers + $this->wrong_answers;
-        $accuracy = $attemptedQuestions > 0 ? ($this->correct_answers / $attemptedQuestions) * 100 : 0;
-        $speed = $this->completion_time > 0 ? ($totalQuestions / ($this->completion_time / 60)) : 0;
-        
+        $dataCount = is_array($this->test_data) ? count($this->test_data) : 0;
+        $totalQuestions = $dataCount > 0 ? $dataCount : 50;
+        $attemptedQuestions = (int) $this->correct_answers + (int) $this->wrong_answers;
+        $hasAttempts = $attemptedQuestions > 0;
+        $accuracy = $hasAttempts ? ($this->correct_answers / $attemptedQuestions) * 100 : 0;
+        $speed = ($hasAttempts && $this->completion_time > 0)
+            ? ($attemptedQuestions / ($this->completion_time / 60))
+            : 0;
+
         // Hitung analisis detail
         $detailedAnalysis = $this->calculateDetailedAnalysis();
+        $completionRate = $totalQuestions > 0 ? round(($attemptedQuestions / $totalQuestions) * 100, 2) : 0;
+        $consistency = (float) ($detailedAnalysis['consistency_rate'] ?? $this->calculateConsistency());
+        $ausdeur = (float) ($detailedAnalysis['ausdeur_factor'] ?? 0);
+        $fatigueIndex = $this->calculateFatigueIndex();
+
+        $composite = $this->calculateCompositePerformance(
+            $accuracy,
+            $speed,
+            $consistency,
+            $ausdeur,
+            $completionRate,
+            (int) $this->correct_answers,
+            $totalQuestions,
+            $hasAttempts
+        );
+
+        $evaluation = $this->buildEvaluationSummary($hasAttempts, [
+            'performance_level' => $composite['level'],
+            'performance_score' => $composite['score'],
+            'accuracy' => round($accuracy, 2),
+            'speed' => round($speed, 2),
+            'consistency' => $consistency,
+            'ausdeur' => $ausdeur,
+            'fatigue' => $fatigueIndex,
+            'completion_rate' => $completionRate,
+            'attempted' => $attemptedQuestions,
+            'total_questions' => $totalQuestions,
+            'correct' => (int) $this->correct_answers,
+            'wrong' => (int) $this->wrong_answers,
+            'skipped' => (int) ($this->skipped_answers ?? 0),
+            'y50_minus_y0' => (int) ($detailedAnalysis['y50_minus_y0'] ?? 0),
+        ]);
 
         $analysis = [
             'accuracy' => round($accuracy, 2),
             'speed' => round($speed, 2),
-            'consistency' => $this->calculateConsistency(),
-            'fatigue_index' => $this->calculateFatigueIndex(),
-            'performance_level' => $this->getPerformanceLevel($accuracy, $speed),
+            'consistency' => $consistency,
+            'fatigue_index' => $fatigueIndex,
+            'performance_score' => $composite['score'],
+            'performance_breakdown' => $composite['breakdown'],
+            'performance_level' => $composite['level'],
+            'evaluation' => $evaluation,
             'skipped_answers' => $this->skipped_answers ?? 0,
-            'completion_rate' => $totalQuestions > 0 ? round(($attemptedQuestions / $totalQuestions) * 100, 2) : 0,
+            'attempted_count' => $attemptedQuestions,
+            'has_attempts' => $hasAttempts,
+            'completion_rate' => $completionRate,
         ];
 
         // Update factors ke database
@@ -134,10 +175,34 @@ class KraeplinTest extends Model
         $stabilityRate = $this->calculateStabilityRate();
         $enduranceRate = $this->calculateEnduranceRate();
 
+        // Rentang aktual per 10 soal untuk grafik trend performa
+        $buckets10 = [
+            $pangkerScore,
+            $this->countCorrectAnswers(array_slice($data, 10, 10)),
+            $this->countCorrectAnswers(array_slice($data, 20, 10)),
+            $this->countCorrectAnswers(array_slice($data, 30, 10)),
+            $tiangkerScore,
+        ];
+
+        // Kuartal aktual (1-12, 13-25, 26-38, 39-50)
+        $q1 = array_slice($data, 0, 12);
+        $q2 = array_slice($data, 12, 13);
+        $q3 = array_slice($data, 25, 13);
+        $q4 = array_slice($data, 38, 12);
+        $quarters = [
+            ['range' => '1-12', 'label' => 'Adaptasi', 'color' => 'primary', 'score' => $this->countCorrectAnswers($q1), 'total' => max(1, count($q1))],
+            ['range' => '13-25', 'label' => 'Stabilisasi', 'color' => 'info', 'score' => $this->countCorrectAnswers($q2), 'total' => max(1, count($q2))],
+            ['range' => '26-38', 'label' => 'Optimal', 'color' => 'success', 'score' => $this->countCorrectAnswers($q3), 'total' => max(1, count($q3))],
+            ['range' => '39-50', 'label' => 'Ketahanan', 'color' => 'warning', 'score' => $this->countCorrectAnswers($q4), 'total' => max(1, count($q4))],
+        ];
+
         return [
+            'calc_version' => 3,
             'pangker' => $pangkerScore,
             'janker' => $jankerScore,
             'tiangker' => $tiangkerScore,
+            'buckets_10' => $buckets10,
+            'quarters' => $quarters,
             'y0' => $y0,
             'y50' => $y50,
             'y50_minus_y0' => $y50_minus_y0,
@@ -172,33 +237,34 @@ class KraeplinTest extends Model
 
     private function calculateSpeedFactor()
     {
-        $totalWork = 50;
+        $attempted = (int) $this->correct_answers + (int) $this->wrong_answers;
         $timeInMinutes = $this->completion_time / 60;
-        
-        if ($timeInMinutes > 0) {
-            $speed = $totalWork / $timeInMinutes;
-            return round($speed, 2);
+
+        if ($attempted > 0 && $timeInMinutes > 0) {
+            return round($attempted / $timeInMinutes, 2);
         }
-        
+
         return 0;
     }
 
     private function calculateRhythmFactor()
     {
+        $attempted = (int) $this->correct_answers + (int) $this->wrong_answers;
         $data = $this->test_data;
-        if (!is_array($data) || count($data) < 2) {
-            return 100;
+        if ($attempted === 0 || !is_array($data) || count($data) < 2) {
+            return 0;
         }
 
         $responseTimes = [];
-        for ($i = 0; $i < count($data); $i++) {
-            if (isset($data[$i]['time_taken']) && $data[$i]['time_taken'] !== null) {
-                $responseTimes[] = $data[$i]['time_taken'];
+        foreach ($data as $item) {
+            $isAnswered = !($item['skipped'] ?? false) && ($item['user_answer'] ?? null) !== null;
+            if ($isAnswered && isset($item['time_taken']) && $item['time_taken'] !== null) {
+                $responseTimes[] = (float) $item['time_taken'];
             }
         }
 
         if (count($responseTimes) < 2) {
-            return 100;
+            return 0;
         }
 
         // Hitung variasi waktu respons
@@ -248,15 +314,16 @@ class KraeplinTest extends Model
 
     private function calculateConsistencyRate()
     {
+        $attempted = (int) $this->correct_answers + (int) $this->wrong_answers;
         $data = $this->test_data;
-        if (!is_array($data) || count($data) < 5) {
-            return 100;
+        if ($attempted === 0 || !is_array($data) || count($data) < 5) {
+            return 0;
         }
 
         // Group by 5 questions
         $groupScores = [];
         $groupSize = 5;
-        
+
         for ($i = 0; $i < count($data); $i += $groupSize) {
             $group = array_slice($data, $i, $groupSize);
             $groupScore = $this->countCorrectAnswers($group);
@@ -265,32 +332,35 @@ class KraeplinTest extends Model
 
         if (count($groupScores) > 1) {
             $mean = array_sum($groupScores) / count($groupScores);
-            if ($mean == 0) return 100;
-            
+            if ($mean == 0) {
+                return 0;
+            }
+
             $variance = 0;
             foreach ($groupScores as $score) {
                 $variance += pow($score - $mean, 2);
             }
             $variance /= count($groupScores);
             $stdDev = sqrt($variance);
-            
+
             $consistency = max(0, 100 - ($stdDev / $mean * 100));
             return round($consistency, 2);
         }
 
-        return 100;
+        return 0;
     }
 
     private function calculateStabilityRate()
     {
+        $attempted = (int) $this->correct_answers + (int) $this->wrong_answers;
         $data = $this->test_data;
-        if (!is_array($data) || count($data) < 10) {
-            return 100;
+        if ($attempted === 0 || !is_array($data) || count($data) < 10) {
+            return 0;
         }
 
         $quarters = array_chunk($data, ceil(count($data) / 4));
         $quarterScores = [];
-        
+
         foreach ($quarters as $quarter) {
             $quarterScores[] = $this->countCorrectAnswers($quarter);
         }
@@ -298,14 +368,14 @@ class KraeplinTest extends Model
         if (count($quarterScores) > 1) {
             $maxScore = max($quarterScores);
             $minScore = min($quarterScores);
-            
+
             if ($maxScore > 0) {
                 $stability = (1 - (($maxScore - $minScore) / $maxScore)) * 100;
                 return round(max(0, $stability), 2);
             }
         }
 
-        return 100;
+        return 0;
     }
 
     private function calculateEnduranceRate()
@@ -356,21 +426,210 @@ class KraeplinTest extends Model
         return round($fatigueIndex, 2);
     }
 
-    private function getPerformanceLevel($accuracy, $speed)
+    private function calculateCompositePerformance(
+        float $accuracy,
+        float $speed,
+        float $consistency,
+        float $ausdeur,
+        float $completionRate,
+        int $correctAnswers,
+        int $totalQuestions,
+        bool $hasAttempts
+    ): array {
+        if (!$hasAttempts) {
+            return [
+                'score' => 0.0,
+                'level' => 'Belum Ada Jawaban',
+                'breakdown' => [
+                    'score_rate' => 0.0,
+                    'accuracy' => 0.0,
+                    'speed_score' => 0.0,
+                    'consistency' => 0.0,
+                    'endurance' => 0.0,
+                ],
+            ];
+        }
+
+        $scoreRate = $totalQuestions > 0
+            ? min(100.0, max(0.0, ($correctAnswers / $totalQuestions) * 100))
+            : 0.0;
+        $speedScore = min(100.0, max(0.0, ($speed / 25.0) * 100));
+        $enduranceScore = min(100.0, max(0.0, $ausdeur));
+
+        $composite = round(
+            (0.30 * $scoreRate)
+            + (0.25 * $accuracy)
+            + (0.20 * $speedScore)
+            + (0.15 * $consistency)
+            + (0.10 * $enduranceScore),
+            1
+        );
+
+        $level = match (true) {
+            $composite >= 85.0 => 'Sangat Baik',
+            $composite >= 70.0 => 'Baik',
+            $composite >= 55.0 => 'Cukup',
+            $composite >= 40.0 => 'Kurang',
+            default => 'Perlu Perbaikan',
+        };
+
+        // Pengaman keterisian agar peserta yang hanya menjawab sedikit soal tidak mendapat kategori tinggi
+        $rankOrder = [
+            'Perlu Perbaikan' => 1,
+            'Kurang' => 2,
+            'Cukup' => 3,
+            'Baik' => 4,
+            'Sangat Baik' => 5,
+        ];
+
+        if ($completionRate < 20.0 && $rankOrder[$level] > $rankOrder['Kurang']) {
+            $level = 'Kurang';
+        } elseif ($completionRate < 50.0 && $rankOrder[$level] > $rankOrder['Cukup']) {
+            $level = 'Cukup';
+        }
+
+        return [
+            'score' => $composite,
+            'level' => $level,
+            'breakdown' => [
+                'score_rate' => round($scoreRate, 1),
+                'accuracy' => round($accuracy, 1),
+                'speed_score' => round($speedScore, 1),
+                'consistency' => round($consistency, 1),
+                'endurance' => round($enduranceScore, 1),
+            ],
+        ];
+    }
+
+    private function buildEvaluationSummary(bool $hasAttempts, array $m): array
     {
-        if ($accuracy >= 90 && $speed >= 30) return 'Sangat Baik';
-        if ($accuracy >= 80 && $speed >= 25) return 'Baik';
-        if ($accuracy >= 70 && $speed >= 20) return 'Cukup';
-        if ($accuracy >= 60 && $speed >= 15) return 'Sedang';
-        return 'Perlu Perbaikan';
+        if (!$hasAttempts) {
+            return [
+                'strengths' => [],
+                'improvements' => ['Peserta belum menjawab satu soal pun pada Tes Kraepelin ini.'],
+                'recommendation' => 'Belum ada data pengerjaan yang cukup untuk mengevaluasi performa kandidat. Pertimbangkan penjadwalan ulang bila diperlukan.',
+            ];
+        }
+
+        $strengths = [];
+        if ($m['accuracy'] >= 85) {
+            $strengths[] = 'Tingkat ketelitian tinggi (akurasi ' . number_format($m['accuracy'], 1, ',', '.') . '%)';
+        } elseif ($m['accuracy'] >= 75) {
+            $strengths[] = 'Ketelitian cukup terjaga (akurasi ' . number_format($m['accuracy'], 1, ',', '.') . '%)';
+        }
+
+        if ($m['speed'] >= 22) {
+            $strengths[] = 'Kecepatan kerja tinggi (' . number_format($m['speed'], 1, ',', '.') . ' soal/menit)';
+        } elseif ($m['speed'] >= 15) {
+            $strengths[] = 'Kecepatan kerja memadai (' . number_format($m['speed'], 1, ',', '.') . ' soal/menit)';
+        }
+
+        if ($m['consistency'] >= 80) {
+            $strengths[] = 'Konsistensi performa stabil (' . number_format($m['consistency'], 1, ',', '.') . '%)';
+        }
+
+        if ($m['ausdeur'] >= 85) {
+            $strengths[] = 'Daya tahan kerja terjaga hingga paruh akhir (' . number_format($m['ausdeur'], 1, ',', '.') . '%)';
+        }
+
+        if ($m['fatigue'] <= 10 && $m['correct'] > 0) {
+            $strengths[] = 'Tingkat kelelahan rendah (' . number_format($m['fatigue'], 1, ',', '.') . '%)';
+        }
+
+        if ($m['completion_rate'] >= 90) {
+            $strengths[] = "Menyelesaikan hampir seluruh soal ({$m['attempted']}/{$m['total_questions']} soal)";
+        }
+
+        if ($m['y50_minus_y0'] > 0) {
+            $strengths[] = 'Ketepatan meningkat pada akhir tes dibanding awal tes';
+        }
+
+        if (empty($strengths)) {
+            $candidates = [
+                'Ketelitian (Akurasi)' => ['score' => $m['accuracy'], 'text' => number_format($m['accuracy'], 1, ',', '.') . '%'],
+                'Kecepatan Kerja' => ['score' => min(100, ($m['speed'] / 25) * 100), 'text' => number_format($m['speed'], 1, ',', '.') . ' soal/menit'],
+                'Konsistensi' => ['score' => $m['consistency'], 'text' => number_format($m['consistency'], 1, ',', '.') . '%'],
+                'Daya Tahan' => ['score' => min(100, $m['ausdeur']), 'text' => number_format($m['ausdeur'], 1, ',', '.') . '%'],
+            ];
+            uasort($candidates, fn ($a, $b) => $b['score'] <=> $a['score']);
+            $bestLabel = array_key_first($candidates);
+            $strengths[] = "Aspek paling menonjol saat ini berada pada {$bestLabel} ({$candidates[$bestLabel]['text']})";
+        }
+
+        $improvements = [];
+        $focusAreas = [];
+
+        if ($m['completion_rate'] < 80) {
+            $improvements[] = "Kelengkapan pengerjaan masih terbatas ({$m['attempted']}/{$m['total_questions']} soal dikerjakan, {$m['skipped']} dilewati)";
+            $focusAreas[] = 'kelengkapan jumlah soal yang dikerjakan';
+        }
+
+        if ($m['accuracy'] < 75) {
+            $improvements[] = 'Ketelitian perlu ditingkatkan (akurasi ' . number_format($m['accuracy'], 1, ',', '.') . "%, {$m['wrong']} salah)";
+            $focusAreas[] = 'ketelitian dan akurasi';
+        }
+
+        if ($m['speed'] < 15) {
+            $improvements[] = 'Kecepatan kerja masih lambat (' . number_format($m['speed'], 1, ',', '.') . ' soal/menit)';
+            $focusAreas[] = 'kecepatan pengerjaan';
+        }
+
+        if ($m['consistency'] < 70) {
+            $improvements[] = 'Konsistensi hasil antar kelompok soal masih fluktuatif (' . number_format($m['consistency'], 1, ',', '.') . '%)';
+            $focusAreas[] = 'konsistensi ritme kerja';
+        }
+
+        if ($m['ausdeur'] < 70) {
+            $improvements[] = 'Daya tahan kerja menurun di paruh akhir tes (' . number_format($m['ausdeur'], 1, ',', '.') . '%)';
+            $focusAreas[] = 'ketahanan kerja';
+        }
+
+        if ($m['fatigue'] > 20) {
+            $improvements[] = 'Indeks kelelahan cukup tinggi (' . number_format($m['fatigue'], 1, ',', '.') . '%)';
+            $focusAreas[] = 'pengelolaan kelelahan';
+        }
+
+        if ($m['y50_minus_y0'] < 0) {
+            $improvements[] = 'Ketepatan pada bagian akhir menurun dibanding awal tes';
+        }
+
+        if (empty($improvements)) {
+            $improvements[] = 'Pertahankan kestabilan kecepatan dan ketelitian pada beban kerja berdurasi lebih panjang.';
+        }
+
+        $scoreText = number_format($m['performance_score'], 1, ',', '.');
+        $topFocus = array_slice(array_values(array_unique($focusAreas)), 0, 2);
+        $focusSentence = !empty($topFocus) ? ' Fokus pengembangan utama: ' . implode(' dan ', $topFocus) . '.' : '';
+
+        $recommendation = match ($m['performance_level']) {
+            'Sangat Baik' => "Kandidat menunjukkan performa komposit sangat baik (skor {$scoreText}/100) dengan keseimbangan ketelitian, kecepatan, dan daya tahan. Sangat direkomendasikan untuk posisi dengan tuntutan target cepat dan ketelitian tinggi.",
+            'Baik' => "Kandidat menunjukkan performa yang baik (skor {$scoreText}/100) dan siap menangani beban kerja operasional standar." . ($focusSentence ?: ' Pertahankan konsistensi ritme pada tekanan kerja tinggi.'),
+            'Cukup' => "Kandidat menunjukkan performa yang cukup (skor {$scoreText}/100) namun masih memerlukan pendampingan atau latihan adaptasi untuk tugas bertekanan tinggi." . $focusSentence,
+            'Kurang' => "Kandidat berada pada kategori kurang (skor {$scoreText}/100) dan memerlukan pembinaan terstruktur sebelum menangani pekerjaan hitungan atau administratif berulang secara mandiri." . $focusSentence,
+            default => "Kandidat memerlukan pelatihan intensif dan evaluasi ulang (skor {$scoreText}/100) sebelum ditempatkan pada posisi yang menuntut kecepatan serta ketelitian kerja tinggi." . $focusSentence,
+        };
+
+        return [
+            'strengths' => $strengths,
+            'improvements' => $improvements,
+            'recommendation' => $recommendation,
+        ];
     }
 
     private function getDefaultDetailedAnalysis()
     {
         return [
+            'calc_version' => 3,
             'pangker' => 0,
             'janker' => 0,
             'tiangker' => 0,
+            'buckets_10' => [0, 0, 0, 0, 0],
+            'quarters' => [
+                ['range' => '1-12', 'label' => 'Adaptasi', 'color' => 'primary', 'score' => 0, 'total' => 12],
+                ['range' => '13-25', 'label' => 'Stabilisasi', 'color' => 'info', 'score' => 0, 'total' => 13],
+                ['range' => '26-38', 'label' => 'Optimal', 'color' => 'success', 'score' => 0, 'total' => 13],
+                ['range' => '39-50', 'label' => 'Ketahanan', 'color' => 'warning', 'score' => 0, 'total' => 12],
+            ],
             'y0' => 0,
             'y50' => 0,
             'y50_minus_y0' => 0,
@@ -392,37 +651,36 @@ class KraeplinTest extends Model
     // Method untuk memastikan analisis sudah dihitung
     public function ensureAnalysisCalculated()
     {
-        if (empty($this->analysis_results) || empty($this->detailed_analysis)) {
+        $needsRecalc = empty($this->analysis_results)
+            || empty($this->detailed_analysis)
+            || (($this->detailed_analysis['calc_version'] ?? 0) < 3)
+            || !array_key_exists('has_attempts', $this->analysis_results ?? [])
+            || !array_key_exists('performance_score', $this->analysis_results ?? [])
+            || !array_key_exists('evaluation', $this->analysis_results ?? []);
+
+        if ($needsRecalc) {
             $this->calculateAnalysis();
             $this->refresh();
         }
         return $this;
     }
 
-    // Validasi data tes dengan perhitungan ulang
     // Validasi data tes dengan perhitungan ulang yang lebih akurat
     public function validateTestData()
     {
-        $testData = $this->test_data;
+        $testData = is_array($this->test_data) ? $this->test_data : [];
         $correctCount = 0;
         $wrongCount = 0;
         $skippedCount = 0;
         $totalScore = 0;
-        
-        \Log::info("=== VALIDATING TEST DATA ===");
-        
-        foreach ($testData as $index => $question) {
-            // Pastikan semua field ada dengan nilai default
+
+        foreach ($testData as $question) {
             $userAnswer = $question['user_answer'] ?? null;
-            $isCorrect = $question['is_correct'] ?? false;
-            $skipped = $question['skipped'] ?? false;
-            $correctAnswer = $question['correct_answer'] ?? 0;
-            
-            // Debug setiap soal
-            \Log::info("Q" . ($index + 1) . ": {$question['number1']} + {$question['number2']} = {$correctAnswer} | " .
-                      "User: {$userAnswer} | Correct: " . ($isCorrect ? 'YES' : 'NO') . " | Skipped: " . ($skipped ? 'YES' : 'NO'));
-            
-            if ($skipped) {
+            $isCorrect = (bool) ($question['is_correct'] ?? false);
+            $skipped = (bool) ($question['skipped'] ?? false);
+
+            // Soal yang tidak memiliki jawaban (null) dihitung sebagai dilewati, bukan salah
+            if ($skipped || $userAnswer === null) {
                 $skippedCount++;
             } elseif ($isCorrect) {
                 $correctCount++;
@@ -431,18 +689,16 @@ class KraeplinTest extends Model
                 $wrongCount++;
             }
         }
-        
-        $match = ($correctCount == $this->correct_answers && 
-                 $wrongCount == $this->wrong_answers && 
+
+        $match = ($correctCount == $this->correct_answers &&
+                 $wrongCount == $this->wrong_answers &&
                  $skippedCount == $this->skipped_answers &&
                  $totalScore == $this->total_score);
-        
+
         if (!$match) {
-            \Log::warning("DATA MISMATCH DETECTED!");
-            \Log::warning("Calculated - Correct: {$correctCount}, Wrong: {$wrongCount}, Skipped: {$skippedCount}, Score: {$totalScore}");
-            \Log::warning("Stored - Correct: {$this->correct_answers}, Wrong: {$this->wrong_answers}, Skipped: {$this->skipped_answers}, Score: {$this->total_score}");
+            \Log::warning("DATA MISMATCH DETECTED for KraeplinTest ID {$this->id}");
         }
-        
+
         return [
             'calculated_correct' => $correctCount,
             'calculated_wrong' => $wrongCount,
@@ -460,24 +716,30 @@ class KraeplinTest extends Model
     public function fixInconsistentData()
     {
         $validation = $this->validateTestData();
-        
+
         if (!$validation['match']) {
             \Log::warning("Fixing inconsistent data for test ID: " . $this->id);
-            
+
+            $normalizedData = is_array($this->test_data) ? $this->test_data : [];
+            foreach ($normalizedData as $idx => $item) {
+                if (($item['user_answer'] ?? null) === null && !($item['skipped'] ?? false)) {
+                    $normalizedData[$idx]['skipped'] = true;
+                    $normalizedData[$idx]['is_correct'] = false;
+                    $normalizedData[$idx]['score'] = 0;
+                }
+            }
+
             $this->update([
+                'test_data' => $normalizedData,
                 'correct_answers' => $validation['calculated_correct'],
                 'wrong_answers' => $validation['calculated_wrong'],
                 'skipped_answers' => $validation['calculated_skipped'],
                 'total_score' => $validation['calculated_score']
             ]);
-            
-            // Recalculate analysis
+
             $this->calculateAnalysis();
-            
-            \Log::info("Data fixed for test ID: " . $this->id);
-            \Log::info("New values - Correct: {$this->correct_answers}, Wrong: {$this->wrong_answers}, Skipped: {$this->skipped_answers}, Score: {$this->total_score}");
         }
-        
+
         return $this;
     }
 

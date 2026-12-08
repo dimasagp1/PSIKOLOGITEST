@@ -1,565 +1,418 @@
 @push('styles')
 <style>
-    .chart-container {
-        position: relative;
-        height: 300px;
-        width: 100%;
+    .ka-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    .ka-charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .ka-chart-box { position: relative; height: 250px; width: 100%; }
+    .ka-eval-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        margin-bottom: 14px;
     }
-    .factor-box {
-        border-left: 4px solid #007bff;
-        padding-left: 15px;
-        margin-bottom: 20px;
+    .ka-eval-title { margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .ka-eval-score {
+        padding: 4px 10px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.85);
+        font-size: 12px;
+        font-weight: 700;
+        color: #24211E;
+        border: 1px solid rgba(36, 33, 30, 0.14);
     }
-    .factor-box.success { border-color: #28a745; }
-    .factor-box.warning { border-color: #ffc107; }
-    .factor-box.danger { border-color: #dc3545; }
-    .progress-thin {
-        height: 8px;
+    .ka-eval-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    .ka-eval-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #24211E;
     }
-    .metric-card {
-        border: 1px solid #e3e6f0;
-        border-radius: 0.35rem;
-        padding: 1rem;
-        margin-bottom: 1rem;
+    .ka-eval-box {
+        padding: 14px;
+        border: 1px solid #E6E0D8;
+        border-radius: 8px;
+        background: #FBFAF8;
     }
-    .metric-value {
-        font-size: 1.5rem;
-        font-weight: bold;
+    .ka-eval-box h3 {
+        margin: 0 0 10px;
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: #124F4B;
     }
-    .performance-badge {
-        font-size: 0.8rem;
-        padding: 0.3rem 0.6rem;
+    .ka-rec-box {
+        margin-top: 12px;
+        padding: 12px 14px;
+        border-left: 3px solid #1F6F6B;
+        border-radius: 0 8px 8px 0;
+        background: #EAF4F2;
+        color: #124F4B;
+        font-size: 13px;
+        line-height: 1.55;
     }
-    .no-data {
+    .ka-status-pill {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 3px 8px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 700;
+        border: 1px solid transparent;
+    }
+    .ka-bar { height: 7px; border-radius: 99px; background: #E6E0D8; overflow: hidden; margin-top: 8px; }
+    .ka-bar span {
+        display: block;
+        height: 100%;
+        border-radius: 99px;
+        transform-origin: left center;
+        animation: scoringBarGrow .45s cubic-bezier(.22, 1, .36, 1) .08s both;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .ka-bar span { animation: none !important; }
+    }
+    .ka-seg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+    .ka-seg-card {
+        padding: 12px 14px;
+        border: 1px solid #E6E0D8;
+        border-radius: 8px;
+        background: #FBFAF8;
         text-align: center;
-        padding: 2rem;
-        color: #6c757d;
     }
-    .section-score {
-        font-size: 2rem;
-        font-weight: bold;
-        margin-bottom: 0.5rem;
-    }
-    .section-label {
-        font-size: 0.9rem;
-        color: #6c757d;
-        margin-bottom: 0.5rem;
+    .ka-seg-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #57504A; }
+    .ka-seg-score { font-size: 24px; font-weight: 700; color: #124F4B; margin: 4px 0 2px; line-height: 1.15; }
+    .ka-seg-sub { font-size: 12px; color: #57504A; }
+    @media (max-width: 600px) {
+        .ka-grid-2, .ka-charts-grid { grid-template-columns: 1fr; }
+        .ka-seg-grid { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+        .ka-chart-box { height: 220px; }
     }
 </style>
 @endpush
 
 @php
-    // Data untuk chart dengan default values
-    $correctAnswers = $test->correct_answers ?? 0;
-    $wrongAnswers = $test->wrong_answers ?? 0;
-    $skippedAnswers = $test->skipped_answers ?? 0;
-    
+    $correctAnswers = (int) ($test->correct_answers ?? 0);
+    $wrongAnswers = (int) ($test->wrong_answers ?? 0);
+    $skippedAnswers = (int) ($test->skipped_answers ?? 0);
+
     $detailedAnalysis = $test->detailed_analysis ?? [];
     $sectionAnalysis = $detailedAnalysis['section_analysis'] ?? [
-        'pangker_percentage' => 0, 
-        'janker_percentage' => 0, 
+        'pangker_percentage' => 0,
+        'janker_percentage' => 0,
         'tiangker_percentage' => 0
     ];
-    
-    $pangker = $detailedAnalysis['pangker'] ?? 0;
-    $janker = $detailedAnalysis['janker'] ?? 0;
-    $tiangker = $detailedAnalysis['tiangker'] ?? 0;
-    
-    $speedFactor = $detailedAnalysis['speed_factor'] ?? 0;
-    $rhythmFactor = $detailedAnalysis['rhythm_factor'] ?? 0;
-    $ausdeurFactor = $detailedAnalysis['ausdeur_factor'] ?? 0;
-    
-    $accuracyRate = $detailedAnalysis['accuracy_rate'] ?? 0;
-    $consistencyRate = $detailedAnalysis['consistency_rate'] ?? 0;
-    $stabilityRate = $detailedAnalysis['stability_rate'] ?? 0;
-    $enduranceRate = $detailedAnalysis['endurance_rate'] ?? 0;
-    
-    $y0 = $detailedAnalysis['y0'] ?? 0;
-    $y50 = $detailedAnalysis['y50'] ?? 0;
-    $y50_minus_y0 = $detailedAnalysis['y50_minus_y0'] ?? 0;
 
-    // Analysis results
+    $pangker = (int) ($detailedAnalysis['pangker'] ?? 0);
+    $janker = (int) ($detailedAnalysis['janker'] ?? 0);
+    $tiangker = (int) ($detailedAnalysis['tiangker'] ?? 0);
+    $buckets10 = $detailedAnalysis['buckets_10'] ?? [$pangker, 0, 0, 0, $tiangker];
+
+    $quarters = $detailedAnalysis['quarters'] ?? [
+        ['range' => '1-12', 'score' => 0, 'total' => 12, 'color' => 'primary', 'label' => 'Adaptasi'],
+        ['range' => '13-25', 'score' => 0, 'total' => 13, 'color' => 'info', 'label' => 'Stabilisasi'],
+        ['range' => '26-38', 'score' => 0, 'total' => 13, 'color' => 'success', 'label' => 'Optimal'],
+        ['range' => '39-50', 'score' => 0, 'total' => 12, 'color' => 'warning', 'label' => 'Ketahanan']
+    ];
+
+    $speedFactor = (float) ($detailedAnalysis['speed_factor'] ?? 0);
+    $rhythmFactor = (float) ($detailedAnalysis['rhythm_factor'] ?? 0);
+    $ausdeurFactor = (float) ($detailedAnalysis['ausdeur_factor'] ?? 0);
+    $accuracyRate = (float) ($detailedAnalysis['accuracy_rate'] ?? 0);
+    $consistencyRate = (float) ($detailedAnalysis['consistency_rate'] ?? 0);
+    $stabilityRate = (float) ($detailedAnalysis['stability_rate'] ?? 0);
+    $y50_minus_y0 = (int) ($detailedAnalysis['y50_minus_y0'] ?? 0);
+
     $analysisResults = $test->analysis_results ?? [];
-    $performanceLevel = $analysisResults['performance_level'] ?? 'Tidak Terdeteksi';
-    $fatigueIndex = $analysisResults['fatigue_index'] ?? 0;
+    $hasAttempts = (bool) ($analysisResults['has_attempts'] ?? (($correctAnswers + $wrongAnswers) > 0));
+    $performanceLevel = $analysisResults['performance_level'] ?? ($hasAttempts ? 'Tidak Terdeteksi' : 'Belum Ada Jawaban');
+    $performanceScore = $analysisResults['performance_score'] ?? null;
+    $evaluation = $analysisResults['evaluation'] ?? [];
+    $fatigueIndex = (float) ($analysisResults['fatigue_index'] ?? 0);
+
+    $levelTone = $levelTone ?? match ($performanceLevel) {
+        'Sangat Baik' => ['bg' => '#DCFCE7', 'border' => '#86EFAC', 'text' => '#14532D', 'icon' => 'fa-award'],
+        'Baik' => ['bg' => '#EAF4F2', 'border' => '#BFDCD7', 'text' => '#124F4B', 'icon' => 'fa-check-circle'],
+        'Cukup' => ['bg' => '#FEF3C7', 'border' => '#FCD34D', 'text' => '#78350F', 'icon' => 'fa-adjust'],
+        'Kurang' => ['bg' => '#FFEDD5', 'border' => '#FDBA74', 'text' => '#7C2D12', 'icon' => 'fa-exclamation-circle'],
+        'Belum Ada Jawaban' => ['bg' => '#F3F4F6', 'border' => '#D1D5DB', 'text' => '#374151', 'icon' => 'fa-minus-circle'],
+        default => ['bg' => '#FEE2E2', 'border' => '#FCA5A5', 'text' => '#7F1D1D', 'icon' => 'fa-exclamation-triangle'],
+    };
+
+    $statusTone = function (float $val, float $high, float $mid) use ($hasAttempts) {
+        if (!$hasAttempts) {
+            return ['bar' => '#9CA3AF', 'bg' => '#F3F4F6', 'border' => '#D1D5DB', 'text' => '#374151'];
+        }
+        if ($val >= $high) {
+            return ['bar' => '#1F6F6B', 'bg' => '#EAF4F2', 'border' => '#BFDCD7', 'text' => '#124F4B'];
+        }
+        if ($val >= $mid) {
+            return ['bar' => '#D97706', 'bg' => '#FEF3C7', 'border' => '#FCD34D', 'text' => '#78350F'];
+        }
+        return ['bar' => '#C2410C', 'bg' => '#FFEDD5', 'border' => '#FDBA74', 'text' => '#7C2D12'];
+    };
+
+    $speedTone = $statusTone($speedFactor, 20, 12);
+    $accTone = $statusTone($accuracyRate, 80, 65);
+    $rhythmTone = $statusTone($rhythmFactor, 80, 60);
+    $consTone = $statusTone($consistencyRate, 80, 60);
+    $stabTone = $statusTone($stabilityRate, 80, 60);
+    $ausTone = $statusTone($ausdeurFactor, 80, 60);
 @endphp
 
-<!-- Statistik Utama -->
-<div class="row mb-4">
-    <div class="col-md-3 col-sm-6">
-        <div class="info-box bg-gradient-success">
-            <span class="info-box-icon"><i class="fas fa-check-circle"></i></span>
-            <div class="info-box-content">
-                <span class="info-box-text">Jawaban Benar</span>
-                <span class="info-box-number">{{ $correctAnswers }}</span>
-                <div class="progress">
-                    <div class="progress-bar" style="width: {{ ($correctAnswers / 50) * 100 }}%"></div>
-                </div>
-                <span class="progress-description">
-                    {{ number_format(($correctAnswers / 50) * 100, 1) }}% dari total soal
-                </span>
-            </div>
-        </div>
+<!-- Ringkasan Evaluasi (Summary-First) -->
+<section class="scoring-shell" aria-label="Ringkasan evaluasi Kraepelin">
+    <div class="ka-eval-head" style="background: {{ $levelTone['bg'] }}; border-color: {{ $levelTone['border'] }}; color: {{ $levelTone['text'] }};">
+        <h2 class="ka-eval-title">
+            <i class="fas {{ $levelTone['icon'] }}" aria-hidden="true"></i>
+            <span>Ringkasan Evaluasi &mdash; {{ $performanceLevel }}</span>
+        </h2>
+        @if($hasAttempts && $performanceScore !== null)
+            <span class="ka-eval-score">Skor Komposit: {{ number_format((float) $performanceScore, 1, ',', '.') }}/100</span>
+        @endif
     </div>
-    <div class="col-md-3 col-sm-6">
-        <div class="info-box bg-gradient-danger">
-            <span class="info-box-icon"><i class="fas fa-times-circle"></i></span>
-            <div class="info-box-content">
-                <span class="info-box-text">Jawaban Salah</span>
-                <span class="info-box-number">{{ $wrongAnswers }}</span>
-                <div class="progress">
-                    <div class="progress-bar" style="width: {{ ($wrongAnswers / 50) * 100 }}%"></div>
-                </div>
-                <span class="progress-description">
-                    {{ number_format(($wrongAnswers / 50) * 100, 1) }}% dari total soal
-                </span>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3 col-sm-6">
-        <div class="info-box bg-gradient-warning">
-            <span class="info-box-icon"><i class="fas fa-forward"></i></span>
-            <div class="info-box-content">
-                <span class="info-box-text">Soal Dilewati</span>
-                <span class="info-box-number">{{ $skippedAnswers }}</span>
-                <div class="progress">
-                    <div class="progress-bar" style="width: {{ ($skippedAnswers / 50) * 100 }}%"></div>
-                </div>
-                <span class="progress-description">
-                    {{ number_format(($skippedAnswers / 50) * 100, 1) }}% dari total soal
-                </span>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3 col-sm-6">
-        <div class="info-box bg-gradient-info">
-            <span class="info-box-icon"><i class="fas fa-clock"></i></span>
-            <div class="info-box-content">
-                <span class="info-box-text">Waktu Pengerjaan</span>
-                <span class="info-box-number">{{ $test->completion_time }}s</span>
-                <div class="progress">
-                    <div class="progress-bar" style="width: 100%"></div>
-                </div>
-                <span class="progress-description">
-                    {{ floor($test->completion_time / 60) }}m {{ $test->completion_time % 60 }}s
-                </span>
-            </div>
-        </div>
-    </div>
-</div>
 
-<!-- Grafik Performa -->
-<div class="row mb-4">
-    <div class="col-md-6">
-        <div class="card">
-            <div class="card-header">
-                <h4 class="card-title"><i class="fas fa-chart-pie"></i> Distribusi Jawaban</h4>
-            </div>
-            <div class="card-body">
-                <div class="chart-container">
-                    <canvas id="answerDistributionChart"></canvas>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="card">
-            <div class="card-header">
-                <h4 class="card-title"><i class="fas fa-chart-bar"></i> Performa per Bagian</h4>
-            </div>
-            <div class="card-body">
-                <div class="chart-container">
-                    <canvas id="sectionPerformanceChart"></canvas>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Faktor Kraepelin -->
-<div class="row mb-4">
-    <div class="col-md-12">
-        <div class="card">
-            <div class="card-header bg-primary text-white">
-                <h4 class="card-title mb-0">
-                    <i class="fas fa-calculator"></i> Analisis Faktor Kraepelin
-                </h4>
-            </div>
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-md-4">
-                        <div class="factor-box {{ $speedFactor >= 25 ? 'success' : ($speedFactor >= 20 ? 'warning' : 'danger') }}">
-                            <h5><i class="fas fa-tachometer-alt"></i> Speed Factor</h5>
-                            <p class="mb-1">Kecepatan Kerja: <strong>{{ $speedFactor }}</strong></p>
-                            <small>Soal per menit - Mengukur kecepatan processing</small>
-                            <div class="progress progress-thin mt-2">
-                                <div class="progress-bar bg-success" style="width: {{ min(100, $speedFactor / 40 * 100) }}%"></div>
-                            </div>
-                            <small class="text-muted">
-                                @if($speedFactor >= 25) Sangat Cepat
-                                @elseif($speedFactor >= 20) Cukup Cepat  
-                                @elseif($speedFactor >= 15) Sedang
-                                @else Perlu Peningkatan
-                                @endif
-                            </small>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="factor-box {{ $rhythmFactor >= 80 ? 'success' : ($rhythmFactor >= 60 ? 'warning' : 'danger') }}">
-                            <h5><i class="fas fa-music"></i> Rhythm Factor</h5>
-                            <p class="mb-1">Irama Kerja: <strong>{{ $rhythmFactor }}</strong></p>
-                            <small>Konsistensi tempo - Stabilitas kecepatan</small>
-                            <div class="progress progress-thin mt-2">
-                                <div class="progress-bar bg-info" style="width: {{ $rhythmFactor }}%"></div>
-                            </div>
-                            <small class="text-muted">
-                                @if($rhythmFactor >= 80) Sangat Konsisten
-                                @elseif($rhythmFactor >= 60) Cukup Konsisten
-                                @elseif($rhythmFactor >= 40) Fluktuatif
-                                @else Tidak Konsisten
-                                @endif
-                            </small>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="factor-box {{ $ausdeurFactor >= 80 ? 'success' : ($ausdeurFactor >= 60 ? 'warning' : 'danger') }}">
-                            <h5><i class="fas fa-battery-three-quarters"></i> Ausdeur Factor</h5>
-                            <p class="mb-1">Ketahanan: <strong>{{ $ausdeurFactor }}</strong></p>
-                            <small>Daya tahan kerja - Konsistensi performa</small>
-                            <div class="progress progress-thin mt-2">
-                                <div class="progress-bar bg-warning" style="width: {{ min(100, $ausdeurFactor) }}%"></div>
-                            </div>
-                            <small class="text-muted">
-                                @if($ausdeurFactor >= 80) Daya Tahan Baik
-                                @elseif($ausdeurFactor >= 60) Cukup Tahan
-                                @elseif($ausdeurFactor >= 40) Mulai Lelah
-                                @else Kelelahan Cepat
-                                @endif
-                            </small>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Analisis Bagian Tes -->
-                <div class="row mt-4">
-                    <div class="col-md-12">
-                        <h5><i class="fas fa-layer-group"></i> Analisis per Bagian Tes</h5>
-                        <div class="row text-center">
-                            <div class="col-md-3">
-                                <div class="card bg-light">
-                                    <div class="card-body">
-                                        <div class="section-label">PANGKER</div>
-                                        <div class="section-score text-primary">{{ $pangker }}/10</div>
-                                        <div class="text-muted">Soal 1-10</div>
-                                        <div class="progress progress-thin mt-2">
-                                            <div class="progress-bar bg-primary" style="width: {{ $sectionAnalysis['pangker_percentage'] }}%"></div>
-                                        </div>
-                                        <small>{{ $sectionAnalysis['pangker_percentage'] }}%</small>
-                                        <div class="mt-2">
-                                            <small class="text-muted">Awal Tes - Adaptasi</small>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="card bg-light">
-                                    <div class="card-body">
-                                        <div class="section-label">JANKER</div>
-                                        <div class="section-score text-info">{{ $janker }}/30</div>
-                                        <div class="text-muted">Soal 11-40</div>
-                                        <div class="progress progress-thin mt-2">
-                                            <div class="progress-bar bg-info" style="width: {{ $sectionAnalysis['janker_percentage'] }}%"></div>
-                                        </div>
-                                        <small>{{ $sectionAnalysis['janker_percentage'] }}%</small>
-                                        <div class="mt-2">
-                                            <small class="text-muted">Inti Tes - Stabilisasi</small>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="card bg-light">
-                                    <div class="card-body">
-                                        <div class="section-label">TIANGKER</div>
-                                        <div class="section-score text-warning">{{ $tiangker }}/10</div>
-                                        <div class="text-muted">Soal 41-50</div>
-                                        <div class="progress progress-thin mt-2">
-                                            <div class="progress-bar bg-warning" style="width: {{ $sectionAnalysis['tiangker_percentage'] }}%"></div>
-                                        </div>
-                                        <small>{{ $sectionAnalysis['tiangker_percentage'] }}%</small>
-                                        <div class="mt-2">
-                                            <small class="text-muted">Akhir Tes - Ketahanan</small>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="card bg-light">
-                                    <div class="card-body">
-                                        <div class="section-label">TREND</div>
-                                        <div class="section-score {{ $y50_minus_y0 >= 0 ? 'text-success' : 'text-danger' }}">
-                                            {{ $y50_minus_y0 >= 0 ? '+' : '' }}{{ $y50_minus_y0 }}
-                                        </div>
-                                        <div class="text-muted">Y(50) - Y(0)</div>
-                                        <div class="mt-3">
-                                            @if($y50_minus_y0 > 0)
-                                                <span class="badge badge-success performance-badge"><i class="fas fa-arrow-up"></i> Meningkat</span>
-                                            @elseif($y50_minus_y0 < 0)
-                                                <span class="badge badge-danger performance-badge"><i class="fas fa-arrow-down"></i> Menurun</span>
-                                            @else
-                                                <span class="badge badge-secondary performance-badge"><i class="fas fa-minus"></i> Stabil</span>
-                                            @endif
-                                        </div>
-                                        <div class="mt-2">
-                                            <small class="text-muted">Performa Akhir vs Awal</small>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Metrik Detail -->
-<div class="row mb-4">
-    <div class="col-md-6">
-        <div class="card">
-            <div class="card-header">
-                <h4 class="card-title"><i class="fas fa-tachometer-alt"></i> Metrik Kinerja Detail</h4>
-            </div>
-            <div class="card-body">
-                <div class="metric-card">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span>
-                            <i class="fas fa-bullseye text-success mr-2"></i>
-                            Akurasi:
-                        </span>
-                        <span class="metric-value text-success">{{ $accuracyRate }}%</span>
-                    </div>
-                    <div class="progress mb-3">
-                        <div class="progress-bar bg-success" style="width: {{ $accuracyRate }}%"></div>
-                    </div>
-                    <small class="text-muted">
-                        Rasio jawaban benar dari total yang dikerjakan
-                        @if($accuracyRate >= 80) ✓ Tinggi
-                        @elseif($accuracyRate >= 60) ○ Sedang  
-                        @else ✗ Perlu ditingkatkan
-                        @endif
-                    </small>
-                </div>
-
-                <div class="metric-card">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span>
-                            <i class="fas fa-wave-square text-info mr-2"></i>
-                            Konsistensi:
-                        </span>
-                        <span class="metric-value text-info">{{ $consistencyRate }}%</span>
-                    </div>
-                    <div class="progress mb-3">
-                        <div class="progress-bar bg-info" style="width: {{ $consistencyRate }}%"></div>
-                    </div>
-                    <small class="text-muted">
-                        Stabilitas performa sepanjang tes
-                        @if($consistencyRate >= 80) ✓ Stabil
-                        @elseif($consistencyRate >= 60) ○ Cukup
-                        @else ✗ Fluktuatif
-                        @endif
-                    </small>
-                </div>
-
-                <div class="metric-card">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span>
-                            <i class="fas fa-chart-line text-primary mr-2"></i>
-                            Stabilitas:
-                        </span>
-                        <span class="metric-value text-primary">{{ $stabilityRate }}%</span>
-                    </div>
-                    <div class="progress mb-3">
-                        <div class="progress-bar bg-primary" style="width: {{ $stabilityRate }}%"></div>
-                    </div>
-                    <small class="text-muted">
-                        Kemampuan mempertahankan performa optimal
-                        @if($stabilityRate >= 80) ✓ Sangat Stabil
-                        @elseif($stabilityRate >= 60) ○ Stabil
-                        @else ✗ Kurang Stabil
-                        @endif
-                    </small>
-                </div>
-
-                <div class="metric-card">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span>
-                            <i class="fas fa-running text-warning mr-2"></i>
-                            Ketahanan:
-                        </span>
-                        <span class="metric-value text-warning">{{ $enduranceRate }}%</span>
-                    </div>
-                    <div class="progress mb-3">
-                        <div class="progress-bar bg-warning" style="width: {{ min(100, $enduranceRate) }}%"></div>
-                    </div>
-                    <small class="text-muted">
-                        Daya tahan menghadapi tekanan waktu
-                        @if($enduranceRate >= 80) ✓ Tahan Lama
-                        @elseif($enduranceRate >= 60) ○ Cukup Tahan
-                        @else ✗ Cepat Lelah
-                        @endif
-                    </small>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="card">
-            <div class="card-header">
-                <h4 class="card-title"><i class="fas fa-chart-line"></i> Trend Performa</h4>
-            </div>
-            <div class="card-body">
-                <div class="chart-container">
-                    <canvas id="performanceTrendChart"></canvas>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Analisis Per Kuartal -->
-<div class="row mb-4">
-    <div class="col-md-12">
-        <div class="card">
-            <div class="card-header">
-                <h4 class="card-title"><i class="fas fa-chart-area"></i> Analisis Per Kuartal</h4>
-            </div>
-            <div class="card-body">
-                <div class="row">
-                    @php
-                        $quarters = [
-                            ['range' => '1-12', 'score' => $pangker, 'total' => 12, 'color' => 'primary', 'label' => 'Adaptasi'],
-                            ['range' => '13-25', 'score' => floor($janker / 3), 'total' => 13, 'color' => 'info', 'label' => 'Stabilisasi'],
-                            ['range' => '26-38', 'score' => floor($janker / 3), 'total' => 13, 'color' => 'success', 'label' => 'Optimal'],
-                            ['range' => '39-50', 'score' => $tiangker, 'total' => 12, 'color' => 'warning', 'label' => 'Ketahanan']
-                        ];
-                    @endphp
-                    @foreach($quarters as $quarter)
-                    <div class="col-md-3">
-                        <div class="text-center">
-                            <h6>Kuartal {{ $quarter['range'] }}</h6>
-                            <div class="small text-muted mb-2">{{ $quarter['label'] }}</div>
-                            <div class="h3 text-{{ $quarter['color'] }}">{{ $quarter['score'] }}/{{ $quarter['total'] }}</div>
-                            @php
-                                $percentage = $quarter['total'] > 0 ? round(($quarter['score'] / $quarter['total']) * 100, 1) : 0;
-                            @endphp
-                            <small>{{ $percentage }}%</small>
-                            <div class="progress progress-thin mt-1">
-                                <div class="progress-bar bg-{{ $quarter['color'] }}" style="width: {{ $percentage }}%"></div>
-                            </div>
-                            <div class="mt-2">
-                                @if($percentage >= 80)
-                                    <span class="badge badge-success">Excellent</span>
-                                @elseif($percentage >= 60)
-                                    <span class="badge badge-primary">Good</span>
-                                @elseif($percentage >= 40)
-                                    <span class="badge badge-warning">Fair</span>
-                                @else
-                                    <span class="badge badge-danger">Poor</span>
-                                @endif
-                            </div>
-                        </div>
-                    </div>
+    @if(!$hasAttempts)
+        <p class="scoring-note" style="margin-top: 0; color: #24211E;">
+            <i class="fas fa-info-circle mr-1" aria-hidden="true"></i>
+            {{ $evaluation['recommendation'] ?? 'Peserta belum menjawab satu soal pun pada tes ini (0 dikerjakan, ' . $skippedAnswers . ' dilewati) sehingga performa kerja belum dapat disimpulkan.' }}
+        </p>
+    @else
+        <div class="ka-grid-2">
+            <div class="ka-eval-box">
+                <h3><i class="fas fa-check-circle mr-1" aria-hidden="true"></i> Kelebihan</h3>
+                <ul class="ka-eval-list">
+                    @foreach($evaluation['strengths'] ?? [] as $item)
+                        <li>
+                            <i class="fas fa-check" style="color: #1F6F6B; margin-top: 3px;" aria-hidden="true"></i>
+                            <span>{{ $item }}</span>
+                        </li>
                     @endforeach
-                </div>
+                </ul>
+            </div>
+            <div class="ka-eval-box">
+                <h3><i class="fas fa-flag mr-1" aria-hidden="true"></i> Area Perbaikan</h3>
+                <ul class="ka-eval-list">
+                    @foreach($evaluation['improvements'] ?? [] as $item)
+                        <li>
+                            <i class="fas fa-arrow-circle-right" style="color: #B45309; margin-top: 3px;" aria-hidden="true"></i>
+                            <span>{{ $item }}</span>
+                        </li>
+                    @endforeach
+                </ul>
             </div>
         </div>
-    </div>
-</div>
 
-<!-- Ringkasan Evaluasi -->
-<div class="row">
-    <div class="col-md-12">
-        <div class="card">
-            <div class="card-header bg-{{ $performanceLevel == 'Sangat Baik' ? 'success' : ($performanceLevel == 'Baik' ? 'primary' : ($performanceLevel == 'Cukup' ? 'warning' : 'danger')) }}">
-                <h4 class="card-title text-white mb-0">
-                    <i class="fas fa-chart-line"></i> Ringkasan Evaluasi - {{ $performanceLevel }}
-                </h4>
+        <div class="ka-rec-box">
+            <strong>Rekomendasi HR:</strong> {{ $evaluation['recommendation'] ?? '-' }}
+        </div>
+    @endif
+</section>
+
+<!-- Faktor & Metrik Kinerja (Terkonsolidasi Tanpa Duplikasi) -->
+<section class="scoring-shell" aria-label="Faktor dan metrik kinerja Kraepelin">
+    <div class="scoring-head" style="margin-bottom: 12px;">
+        <div>
+            <h2 class="scoring-title" style="font-size: 17px;">Faktor &amp; Metrik Kinerja</h2>
+            <p class="scoring-subtitle">Ringkasan kecepatan, ketelitian, irama waktu respons, konsistensi, stabilitas, dan daya tahan.</p>
+        </div>
+    </div>
+
+    <div class="scoring-grid">
+        <div class="scoring-card">
+            <h4>Kecepatan (Speed)</h4>
+            <div class="scoring-value">{{ number_format($speedFactor, 1, ',', '.') }} <span style="font-size: 12px; font-weight: 600; color: #57504A;">soal/mnt</span></div>
+            <div class="ka-bar"><span style="width: {{ $hasAttempts ? min(100, ($speedFactor / 25) * 100) : 0 }}%; background: {{ $speedTone['bar'] }};"></span></div>
+            <span class="ka-status-pill" style="background: {{ $speedTone['bg'] }}; border-color: {{ $speedTone['border'] }}; color: {{ $speedTone['text'] }};">
+                @if(!$hasAttempts) Belum ada data
+                @elseif($speedFactor >= 22) Sangat Cepat
+                @elseif($speedFactor >= 15) Memadai
+                @elseif($speedFactor >= 10) Sedang
+                @else Lambat
+                @endif
+            </span>
+            <p class="scoring-caption" style="color: #57504A;">Jumlah soal dikerjakan per menit.</p>
+        </div>
+
+        <div class="scoring-card">
+            <h4>Akurasi Ketelitian</h4>
+            <div class="scoring-value">{{ number_format($accuracyRate, 1, ',', '.') }}%</div>
+            <div class="ka-bar"><span style="width: {{ min(100, max(0, $accuracyRate)) }}%; background: {{ $accTone['bar'] }};"></span></div>
+            <span class="ka-status-pill" style="background: {{ $accTone['bg'] }}; border-color: {{ $accTone['border'] }}; color: {{ $accTone['text'] }};">
+                @if(!$hasAttempts) Belum ada data
+                @elseif($accuracyRate >= 85) Sangat Teliti
+                @elseif($accuracyRate >= 75) Teliti
+                @elseif($accuracyRate >= 60) Cukup
+                @else Perlu Ditingkatkan
+                @endif
+            </span>
+            <p class="scoring-caption" style="color: #57504A;">Rasio jawaban benar dari yang dikerjakan.</p>
+        </div>
+
+        <div class="scoring-card">
+            <h4>Irama (Rhythm)</h4>
+            <div class="scoring-value">{{ number_format($rhythmFactor, 1, ',', '.') }}%</div>
+            <div class="ka-bar"><span style="width: {{ min(100, max(0, $rhythmFactor)) }}%; background: {{ $rhythmTone['bar'] }};"></span></div>
+            <span class="ka-status-pill" style="background: {{ $rhythmTone['bg'] }}; border-color: {{ $rhythmTone['border'] }}; color: {{ $rhythmTone['text'] }};">
+                @if(!$hasAttempts) Belum ada data
+                @elseif($rhythmFactor >= 80) Sangat Stabil
+                @elseif($rhythmFactor >= 60) Cukup Stabil
+                @else Fluktuatif
+                @endif
+            </span>
+            <p class="scoring-caption" style="color: #57504A;">Keseragaman waktu respons antar soal.</p>
+        </div>
+
+        <div class="scoring-card">
+            <h4>Konsistensi Grup</h4>
+            <div class="scoring-value">{{ number_format($consistencyRate, 1, ',', '.') }}%</div>
+            <div class="ka-bar"><span style="width: {{ min(100, max(0, $consistencyRate)) }}%; background: {{ $consTone['bar'] }};"></span></div>
+            <span class="ka-status-pill" style="background: {{ $consTone['bg'] }}; border-color: {{ $consTone['border'] }}; color: {{ $consTone['text'] }};">
+                @if(!$hasAttempts) Belum ada data
+                @elseif($consistencyRate >= 80) Konsisten
+                @elseif($consistencyRate >= 60) Cukup
+                @else Fluktuatif
+                @endif
+            </span>
+            <p class="scoring-caption" style="color: #57504A;">Keseragaman skor per 5 soal berturut-turut.</p>
+        </div>
+
+        <div class="scoring-card">
+            <h4>Stabilitas Kuartal</h4>
+            <div class="scoring-value">{{ number_format($stabilityRate, 1, ',', '.') }}%</div>
+            <div class="ka-bar"><span style="width: {{ min(100, max(0, $stabilityRate)) }}%; background: {{ $stabTone['bar'] }};"></span></div>
+            <span class="ka-status-pill" style="background: {{ $stabTone['bg'] }}; border-color: {{ $stabTone['border'] }}; color: {{ $stabTone['text'] }};">
+                @if(!$hasAttempts) Belum ada data
+                @elseif($stabilityRate >= 80) Sangat Stabil
+                @elseif($stabilityRate >= 60) Stabil
+                @else Kurang Stabil
+                @endif
+            </span>
+            <p class="scoring-caption" style="color: #57504A;">Selisih kuartal terbaik vs terendah.</p>
+        </div>
+
+        <div class="scoring-card">
+            <h4>Daya Tahan (Ausdeur)</h4>
+            <div class="scoring-value">{{ number_format($ausdeurFactor, 1, ',', '.') }}%</div>
+            <div class="ka-bar"><span style="width: {{ min(100, max(0, $ausdeurFactor)) }}%; background: {{ $ausTone['bar'] }};"></span></div>
+            <span class="ka-status-pill" style="background: {{ $ausTone['bg'] }}; border-color: {{ $ausTone['border'] }}; color: {{ $ausTone['text'] }};">
+                @if(!$hasAttempts) Belum ada data
+                @elseif($ausdeurFactor >= 85) Tahan Lama
+                @elseif($ausdeurFactor >= 65) Cukup Tahan
+                @else Menurun di Akhir
+                @endif
+            </span>
+            <p class="scoring-caption" style="color: #57504A;">
+                Paruh akhir vs awal &middot; Kelelahan {{ number_format($fatigueIndex, 1, ',', '.') }}%
+            </p>
+        </div>
+    </div>
+</section>
+
+<!-- Grafik Visual Performa -->
+<section class="scoring-shell" aria-label="Grafik performa Kraepelin">
+    <div class="scoring-head" style="margin-bottom: 12px;">
+        <div>
+            <h2 class="scoring-title" style="font-size: 17px;">Grafik Analisis Jawaban &amp; Tren</h2>
+            <p class="scoring-subtitle">Distribusi hasil, capaian per bagian tes, dan grafik tren aktual tiap 10 soal.</p>
+        </div>
+    </div>
+
+    <div class="ka-charts-grid">
+        <div class="scoring-card" style="background: #FFFFFF;">
+            <h4 style="margin-bottom: 10px;">Distribusi Jawaban</h4>
+            <div class="ka-chart-box">
+                <canvas id="answerDistributionChart"></canvas>
             </div>
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-md-6">
-                        <h5><i class="fas fa-check-circle text-success"></i> Kelebihan:</h5>
-                        <ul class="list-unstyled">
-                            @if($speedFactor >= 25)
-                            <li class="mb-2"><i class="fas fa-check text-success mr-2"></i> Kecepatan kerja yang sangat baik</li>
-                            @endif
-                            @if($accuracyRate >= 80)
-                            <li class="mb-2"><i class="fas fa-check text-success mr-2"></i> Tingkat akurasi yang tinggi</li>
-                            @endif
-                            @if($consistencyRate >= 80)
-                            <li class="mb-2"><i class="fas fa-check text-success mr-2"></i> Konsistensi performa yang stabil</li>
-                            @endif
-                            @if($ausdeurFactor >= 80)
-                            <li class="mb-2"><i class="fas fa-check text-success mr-2"></i> Daya tahan kerja yang baik</li>
-                            @endif
-                            @if($y50_minus_y0 > 0)
-                            <li class="mb-2"><i class="fas fa-check text-success mr-2"></i> Performa meningkat di akhir tes</li>
-                            @endif
-                            @if($fatigueIndex <= 10)
-                            <li class="mb-2"><i class="fas fa-check text-success mr-2"></i> Tingkat kelelahan rendah</li>
-                            @endif
-                        </ul>
-                    </div>
-                    <div class="col-md-6">
-                        <h5><i class="fas fa-exclamation-triangle text-warning"></i> Area Perbaikan:</h5>
-                        <ul class="list-unstyled">
-                            @if($speedFactor < 20)
-                            <li class="mb-2"><i class="fas fa-clock text-warning mr-2"></i> Perlu peningkatan kecepatan kerja</li>
-                            @endif
-                            @if($accuracyRate < 70)
-                            <li class="mb-2"><i class="fas fa-bullseye text-warning mr-2"></i> Perlu meningkatkan ketelitian</li>
-                            @endif
-                            @if($consistencyRate < 70)
-                            <li class="mb-2"><i class="fas fa-wave-square text-warning mr-2"></i> Perlu meningkatkan konsistensi</li>
-                            @endif
-                            @if($ausdeurFactor < 60)
-                            <li class="mb-2"><i class="fas fa-battery-quarter text-warning mr-2"></i> Perlu meningkatkan daya tahan</li>
-                            @endif
-                            @if($skippedAnswers > 5)
-                            <li class="mb-2"><i class="fas fa-forward text-warning mr-2"></i> Terlalu banyak soal yang dilewati</li>
-                            @endif
-                            @if($y50_minus_y0 < 0)
-                            <li class="mb-2"><i class="fas fa-arrow-down text-warning mr-2"></i> Performa menurun di akhir tes</li>
-                            @endif
-                        </ul>
-                    </div>
-                </div>
-                
-                <div class="mt-3 p-3 bg-light rounded">
-                    <h6><i class="fas fa-lightbulb text-info"></i> Rekomendasi:</h6>
-                    <p class="mb-0">
-                        @if($performanceLevel == 'Sangat Baik')
-                        <strong>Kandidat menunjukkan performa yang sangat baik di semua aspek.</strong> Sangat direkomendasikan untuk posisi yang membutuhkan ketelitian, kecepatan tinggi, dan ketahanan kerja. Potensi pengembangan: dapat ditempatkan di posisi strategis dengan tanggung jawab tinggi.
-                        @elseif($performanceLevel == 'Baik')
-                        <strong>Kandidat memiliki performa yang baik dengan beberapa area yang masih dapat ditingkatkan.</strong> Direkomendasikan untuk berbagai posisi dengan supervisi yang memadai. Fokus pengembangan: meningkatkan kecepatan dan ketahanan kerja.
-                        @elseif($performanceLevel == 'Cukup')
-                        <strong>Kandidat menunjukkan kemampuan yang cukup namun perlu pengembangan lebih lanjut.</strong> Disarankan untuk pelatihan tambahan dan pembinaan intensif sebelum penempatan. Fokus: meningkatkan akurasi dan konsistensi kerja.
-                        @else
-                        <strong>Kandidat memerlukan pembinaan dan pelatihan intensif</strong> sebelum dapat ditempatkan di posisi yang membutuhkan ketelitian tinggi. Rekomendasi: program pengembangan dasar dengan monitoring ketat.
-                        @endif
-                    </p>
-                </div>
+        </div>
+        <div class="scoring-card" style="background: #FFFFFF;">
+            <h4 style="margin-bottom: 10px;">Performa per Segmen</h4>
+            <div class="ka-chart-box">
+                <canvas id="sectionPerformanceChart"></canvas>
+            </div>
+        </div>
+        <div class="scoring-card" style="background: #FFFFFF;">
+            <h4 style="margin-bottom: 10px;">Tren Performa (Per 10 Soal)</h4>
+            <div class="ka-chart-box">
+                <canvas id="performanceTrendChart"></canvas>
             </div>
         </div>
     </div>
-</div>
+
+    <div class="scoring-section">
+        <h3>Rincian Segmen Soal (Awal, Inti, Akhir)</h3>
+        <div class="ka-seg-grid">
+            <div class="ka-seg-card">
+                <div class="ka-seg-label">Bagian Awal (1&ndash;10)</div>
+                <div class="ka-seg-score">{{ $pangker }}<span style="font-size: 13px; color: #57504A;">/10</span></div>
+                <div class="ka-bar"><span style="width: {{ min(100, max(0, $sectionAnalysis['pangker_percentage'] ?? 0)) }}%; background: #1F6F6B;"></span></div>
+                <div class="ka-seg-sub mt-2">{{ $sectionAnalysis['pangker_percentage'] ?? 0 }}% &middot; Adaptasi awal</div>
+            </div>
+            <div class="ka-seg-card">
+                <div class="ka-seg-label">Bagian Inti (11&ndash;40)</div>
+                <div class="ka-seg-score">{{ $janker }}<span style="font-size: 13px; color: #57504A;">/30</span></div>
+                <div class="ka-bar"><span style="width: {{ min(100, max(0, $sectionAnalysis['janker_percentage'] ?? 0)) }}%; background: #0F766E;"></span></div>
+                <div class="ka-seg-sub mt-2">{{ $sectionAnalysis['janker_percentage'] ?? 0 }}% &middot; Stabilisasi inti</div>
+            </div>
+            <div class="ka-seg-card">
+                <div class="ka-seg-label">Bagian Akhir (41&ndash;50)</div>
+                <div class="ka-seg-score">{{ $tiangker }}<span style="font-size: 13px; color: #57504A;">/10</span></div>
+                <div class="ka-bar"><span style="width: {{ min(100, max(0, $sectionAnalysis['tiangker_percentage'] ?? 0)) }}%; background: #B45309;"></span></div>
+                <div class="ka-seg-sub mt-2">{{ $sectionAnalysis['tiangker_percentage'] ?? 0 }}% &middot; Ketahanan akhir</div>
+            </div>
+            <div class="ka-seg-card">
+                <div class="ka-seg-label">Selisih Soal 50 vs 1</div>
+                <div class="ka-seg-score" style="color: {{ $y50_minus_y0 >= 0 ? '#14532D' : '#9A3412' }};">
+                    {{ $y50_minus_y0 >= 0 ? '+' : '' }}{{ $y50_minus_y0 }}
+                </div>
+                <span class="ka-status-pill" style="background: {{ $y50_minus_y0 > 0 ? '#DCFCE7' : ($y50_minus_y0 < 0 ? '#FFEDD5' : '#F3F4F6') }}; color: {{ $y50_minus_y0 > 0 ? '#14532D' : ($y50_minus_y0 < 0 ? '#7C2D12' : '#374151') }};">
+                    @if($y50_minus_y0 > 0) Meningkat
+                    @elseif($y50_minus_y0 < 0) Menurun
+                    @else Stabil
+                    @endif
+                </span>
+                <div class="ka-seg-sub mt-2">Y(50) &minus; Y(0)</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="scoring-section">
+        <h3>Analisis per Kuartal</h3>
+        <div class="ka-seg-grid">
+            @foreach($quarters as $quarter)
+                @php
+                    $qTotal = max(1, (int) ($quarter['total'] ?? 1));
+                    $qScore = (int) ($quarter['score'] ?? 0);
+                    $qPct = round(($qScore / $qTotal) * 100, 1);
+                    $qTone = $statusTone($qPct, 80, 55);
+                @endphp
+                <div class="ka-seg-card">
+                    <div class="ka-seg-label">Kuartal {{ $quarter['range'] }}</div>
+                    <div class="ka-seg-sub">{{ $quarter['label'] }}</div>
+                    <div class="ka-seg-score">{{ $qScore }}<span style="font-size: 13px; color: #57504A;">/{{ $qTotal }}</span></div>
+                    <div class="ka-bar"><span style="width: {{ min(100, max(0, $qPct)) }}%; background: {{ $qTone['bar'] }};"></span></div>
+                    <span class="ka-status-pill" style="background: {{ $qTone['bg'] }}; border-color: {{ $qTone['border'] }}; color: {{ $qTone['text'] }};">
+                        @if(!$hasAttempts) Belum ada data ({{ $qPct }}%)
+                        @elseif($qPct >= 80) Sangat Baik ({{ $qPct }}%)
+                        @elseif($qPct >= 60) Baik ({{ $qPct }}%)
+                        @elseif($qPct >= 40) Cukup ({{ $qPct }}%)
+                        @else Perlu Perhatian ({{ $qPct }}%)
+                        @endif
+                    </span>
+                </div>
+            @endforeach
+        </div>
+    </div>
+</section>
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-// Data untuk chart
 const answerData = {
     correct: {{ $correctAnswers }},
     wrong: {{ $wrongAnswers }},
@@ -572,9 +425,7 @@ const sectionData = {
     tiangker: {{ $tiangker }}
 };
 
-// Tunggu sampai DOM siap
 document.addEventListener('DOMContentLoaded', function() {
-    // Chart Distribusi Jawaban
     const ctx1 = document.getElementById('answerDistributionChart').getContext('2d');
     new Chart(ctx1, {
         type: 'doughnut',
@@ -582,9 +433,9 @@ document.addEventListener('DOMContentLoaded', function() {
             labels: ['Benar ({{ $correctAnswers }})', 'Salah ({{ $wrongAnswers }})', 'Dilewati ({{ $skippedAnswers }})'],
             datasets: [{
                 data: [answerData.correct, answerData.wrong, answerData.skipped],
-                backgroundColor: ['#28a745', '#dc3545', '#ffc107'],
-                borderWidth: 3,
-                borderColor: '#fff'
+                backgroundColor: ['#1F6F6B', '#C2410C', '#D97706'],
+                borderWidth: 2,
+                borderColor: '#FFFFFF'
             }]
         },
         options: {
@@ -593,43 +444,33 @@ document.addEventListener('DOMContentLoaded', function() {
             plugins: {
                 legend: {
                     position: 'bottom',
-                    labels: {
-                        padding: 20,
-                        usePointStyle: true,
-                        font: {
-                            size: 11
-                        }
-                    }
+                    labels: { padding: 14, usePointStyle: true, font: { size: 11 } }
                 },
                 tooltip: {
                     callbacks: {
                         label: function(context) {
-                            const label = context.label || '';
                             const value = context.raw || 0;
                             const total = answerData.correct + answerData.wrong + answerData.skipped;
-                            const percentage = ((value / total) * 100).toFixed(1);
-                            return `${label}: ${value} soal (${percentage}%)`;
+                            const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
+                            return `${context.label}: ${value} soal (${percentage}%)`;
                         }
                     }
                 }
             },
-            cutout: '60%'
+            cutout: '62%'
         }
     });
 
-    // Chart Performa Bagian
     const ctx2 = document.getElementById('sectionPerformanceChart').getContext('2d');
     new Chart(ctx2, {
         type: 'bar',
         data: {
-            labels: ['Pangker\n(1-10)', 'Janker\n(11-40)', 'Tiangker\n(41-50)'],
+            labels: [['Awal', '(1-10)'], ['Inti', '(11-40)'], ['Akhir', '(41-50)']],
             datasets: [{
                 label: 'Jawaban Benar',
                 data: [sectionData.pangker, sectionData.janker, sectionData.tiangker],
-                backgroundColor: ['#007bff', '#6c757d', '#28a745'],
-                borderWidth: 1,
-                borderColor: '#fff',
-                borderRadius: 4
+                backgroundColor: ['#1F6F6B', '#0F766E', '#D97706'],
+                borderRadius: 5
             }]
         },
         options: {
@@ -639,36 +480,19 @@ document.addEventListener('DOMContentLoaded', function() {
                 y: {
                     beginAtZero: true,
                     max: 30,
-                    title: {
-                        display: true,
-                        text: 'Jumlah Benar'
-                    },
-                    grid: {
-                        color: 'rgba(0,0,0,0.1)'
-                    }
+                    title: { display: true, text: 'Jumlah Benar' },
+                    grid: { color: 'rgba(36,33,30,0.08)' }
                 },
-                x: {
-                    title: {
-                        display: true,
-                        text: 'Bagian Tes'
-                    },
-                    grid: {
-                        display: false
-                    }
-                }
+                x: { grid: { display: false } }
             },
             plugins: {
-                legend: {
-                    display: false
-                },
+                legend: { display: false },
                 tooltip: {
                     callbacks: {
                         label: function(context) {
-                            const maxScore = context.datasetIndex === 0 ? 
-                                (context.dataIndex === 0 ? 10 : 
-                                 context.dataIndex === 1 ? 30 : 10) : 0;
+                            const maxScore = context.dataIndex === 1 ? 30 : 10;
                             const percentage = ((context.raw / maxScore) * 100).toFixed(1);
-                            return `Jawaban Benar: ${context.raw}/${maxScore} (${percentage}%)`;
+                            return `Benar: ${context.raw}/${maxScore} (${percentage}%)`;
                         }
                     }
                 }
@@ -676,31 +500,24 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // Chart Trend Performa
     const ctx3 = document.getElementById('performanceTrendChart').getContext('2d');
     new Chart(ctx3, {
         type: 'line',
         data: {
             labels: ['1-10', '11-20', '21-30', '31-40', '41-50'],
             datasets: [{
-                label: 'Jawaban Benar per 10 Soal',
-                data: [
-                    {{ $pangker }},
-                    {{ floor($janker / 3) }},
-                    {{ floor($janker / 3) }},
-                    {{ floor($janker / 3) }},
-                    {{ $tiangker }}
-                ],
-                borderColor: '#007bff',
-                backgroundColor: 'rgba(0, 123, 255, 0.1)',
-                borderWidth: 3,
+                label: 'Benar per 10 Soal',
+                data: @json(array_values($buckets10)),
+                borderColor: '#1F6F6B',
+                backgroundColor: 'rgba(31, 111, 107, 0.12)',
+                borderWidth: 2.5,
                 fill: true,
-                tension: 0.4,
-                pointBackgroundColor: '#007bff',
-                pointBorderColor: '#fff',
+                tension: 0.32,
+                pointBackgroundColor: '#1F6F6B',
+                pointBorderColor: '#FFFFFF',
                 pointBorderWidth: 2,
-                pointRadius: 6,
-                pointHoverRadius: 8
+                pointRadius: 5,
+                pointHoverRadius: 7
             }]
         },
         options: {
@@ -710,29 +527,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 y: {
                     beginAtZero: true,
                     max: 10,
-                    title: {
-                        display: true,
-                        text: 'Jawaban Benar'
-                    },
-                    grid: {
-                        color: 'rgba(0,0,0,0.1)'
-                    }
+                    ticks: { stepSize: 2 },
+                    title: { display: true, text: 'Jawaban Benar' },
+                    grid: { color: 'rgba(36,33,30,0.08)' }
                 },
-                x: {
-                    title: {
-                        display: true,
-                        text: 'Rentang Soal'
-                    },
-                    grid: {
-                        color: 'rgba(0,0,0,0.05)'
-                    }
-                }
+                x: { grid: { color: 'rgba(36,33,30,0.05)' } }
             },
             plugins: {
+                legend: { display: false },
                 tooltip: {
                     callbacks: {
                         label: function(context) {
-                            return `Soal ${context.label}: ${context.raw} benar`;
+                            return `Soal ${context.label}: ${context.raw}/10 benar`;
                         }
                     }
                 }

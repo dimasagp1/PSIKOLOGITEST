@@ -3,19 +3,31 @@
 @section('title', 'Tambah User Baru')
 
 @section('content')
-<div class="container-fluid">
+<div class="container-fluid admin-form-wrap">
+    <div class="admin-page-head">
+        <div>
+            <p class="admin-page-kicker">PSIKOLOGITEST &middot; Panel Admin</p>
+            <h1 class="admin-page-title">Tambah User Baru</h1>
+            <p class="admin-page-sub">Buat akun baru untuk Admin, HR, atau Peserta tes.</p>
+        </div>
+        <div class="admin-page-actions">
+            <a href="{{ route('admin.users') }}" class="btn btn-sm btn-outline-secondary">
+                &larr; Kembali ke Manajemen User
+            </a>
+        </div>
+    </div>
+
     <div class="row">
-        <div class="col-md-8 offset-md-2">
+        <div class="col-12">
+            @if(session('error'))
+                <div class="alert alert-danger">{{ session('error') }}</div>
+            @endif
+
             <div class="card">
-                <div class="card-header bg-success">
-                    <h3 class="card-title text-white">
-                        <i class="fas fa-user-plus"></i> Tambah User Baru
+                <div class="card-header">
+                    <h3 class="card-title mb-0" style="font-size: 15px; font-weight: 600;">
+                        <i class="fas fa-user-plus mr-2" style="color: var(--dash-accent);"></i>Informasi Akun
                     </h3>
-                    <div class="card-tools">
-                        <a href="{{ route('admin.users') }}" class="btn btn-light btn-sm">
-                            <i class="fas fa-arrow-left"></i> Kembali
-                        </a>
-                    </div>
                 </div>
                 <div class="card-body">
                     <form action="{{ route('admin.users.store') }}" method="POST">
@@ -129,7 +141,7 @@
                                 <div class="form-group">
                                     <label>Status Tes</label>
                                     <div class="form-control-plaintext">
-                                        <span class="badge badge-warning">Belum Mengikuti Tes</span>
+                                        <span class="admin-pill admin-pill--amber">Belum Mengikuti Tes</span>
                                     </div>
                                 </div>
                             </div>
@@ -144,11 +156,11 @@
                             @enderror
                         </div>
 
-                        <div class="form-group">
-                            <button type="submit" class="btn btn-success">
-                                <i class="fas fa-save"></i> Simpan User Baru
+                        <div class="form-group mb-0 d-flex flex-wrap" style="gap: 8px;">
+                            <button type="submit" class="btn btn-primary" style="min-height: 42px;">
+                                <i class="fas fa-save mr-1"></i> Simpan User Baru
                             </button>
-                            <a href="{{ route('admin.users') }}" class="btn btn-secondary">Batal</a>
+                            <a href="{{ route('admin.users') }}" class="btn btn-outline-secondary d-inline-flex align-items-center" style="min-height: 42px;">Batal</a>
                         </div>
                     </form>
                 </div>

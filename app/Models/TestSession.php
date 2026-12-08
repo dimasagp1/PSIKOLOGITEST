@@ -79,10 +79,25 @@ class TestSession extends Model
             return $this->auto_skip_interval;
         }
 
-        $secondsSinceDisplay = Carbon::now()->diffInSeconds($this->last_question_displayed_at);
+        $secondsSinceDisplay = max(0, Carbon::now()->getTimestamp() - $this->last_question_displayed_at->getTimestamp());
         $remaining = $this->auto_skip_interval - $secondsSinceDisplay;
-        
+
         return max(0, $remaining);
+    }
+
+    /**
+     * Hitung detik berjalan sejak soal aktif ditampilkan (maksimal sebesar auto_skip_interval).
+     */
+    public function getElapsedTimeForCurrentQuestion(): int
+    {
+        if (!$this->last_question_displayed_at) {
+            return 0;
+        }
+
+        $elapsed = max(0, Carbon::now()->getTimestamp() - $this->last_question_displayed_at->getTimestamp());
+        $limit = (int) ($this->auto_skip_interval ?: 15);
+
+        return min($limit, $elapsed);
     }
 
     // Method untuk mendapatkan soal berikutnya

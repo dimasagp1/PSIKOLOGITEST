@@ -232,13 +232,13 @@ class TestAssignmentFlowTest extends TestCase
 
         $result = \App\Models\PsychologicalTestResult::where('test_assignment_id', $assignment->id)->firstOrFail();
 
-        $this->assertSame('DUMMY-1', $result->final_score['meta']['norm_version']);
+        $this->assertSame(config('scoring.version'), $result->final_score['meta']['norm_version']);
         $this->assertArrayHasKey('raw', $result->final_score);
 
         $this->actingAs($hr)
             ->get(route('admin.psychological-results.show', $result))
             ->assertStatus(200)
-            ->assertSee('DATA DUMMY, bukan hasil asesmen');
+            ->assertSee('Hasil MSDT');
     }
 
     public function test_user_cannot_open_others_msdt_assignment(): void
@@ -315,7 +315,7 @@ class TestAssignmentFlowTest extends TestCase
 
         $this->assertSame(1, $result->final_score['role']['G']);
         $this->assertSame(1, $result->final_score['role']['T']);
-        $this->assertSame('DUMMY-1', $result->final_score['meta']['norm_version']);
+        $this->assertSame(config('scoring.version'), $result->final_score['meta']['norm_version']);
         $this->assertSame('unvalidated', $result->validation_status);
 
         $this->actingAs($user)
@@ -358,7 +358,7 @@ class TestAssignmentFlowTest extends TestCase
         $this->assertSame(1, $result->final_score['least']['C']);
         $this->assertSame(0.3, $result->final_score['position_change']['S']);
         $this->assertSame(-0.3, $result->final_score['position_change']['C']);
-        $this->assertSame('DUMMY-1', $result->final_score['meta']['norm_version']);
+        $this->assertSame(config('scoring.version'), $result->final_score['meta']['norm_version']);
         $this->assertSame('unvalidated', $result->validation_status);
 
         $this->actingAs($user)

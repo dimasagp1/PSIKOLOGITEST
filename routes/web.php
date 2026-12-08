@@ -127,6 +127,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     // Detail hasil tes per user
     Route::get('/results/{test}', [AdminController::class, 'showUserResult'])->name('admin.results.show');
     Route::get('/psychological-results/{result}', [AdminController::class, 'showPsychologicalResult'])->name('admin.psychological-results.show');
+    Route::get('/users/{user}/results', [AdminController::class, 'showCandidateSummary'])->name('admin.users.results');
     
     // Analitik
     Route::get('/analytics', [AdminController::class, 'analytics'])->name('admin.analytics');
