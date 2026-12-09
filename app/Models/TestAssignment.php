@@ -68,6 +68,7 @@ class TestAssignment extends Model
      */
     public static function assignDefaultsFor(User $user): void
     {
+        $position = 1;
         foreach (config('tests') as $type => $test) {
             if (empty($test['available']) || empty($test['auto_assign'])) {
                 continue;
@@ -80,8 +81,28 @@ class TestAssignment extends Model
                 'assigned_by' => null,
                 'source' => 'auto',
                 'status' => 'assigned',
+                'urutan' => $position++,
             ]);
         }
+    }
+
+    /**
+     * Cari penugasan berurutan lebih awal yang belum selesai (mengunci tes ini).
+     */
+    public function blockingPreviousAssignment(): ?self
+    {
+        if ($this->urutan === null || !$this->user) {
+            return null;
+        }
+
+        return $this->user->testAssignments()
+            ->where('status', '!=', 'cancelled')
+            ->where('id', '!=', $this->id)
+            ->whereNotNull('urutan')
+            ->where('urutan', '<', $this->urutan)
+            ->where('status', '!=', 'completed')
+            ->orderBy('urutan')
+            ->first();
     }
 
     public function isCompleted(): bool

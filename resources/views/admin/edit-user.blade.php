@@ -42,7 +42,7 @@
                 </div>
             @endif
 
-            <div class="card">
+            <div class="card admin-card-accent">
                 <div class="card-header">
                     <h3 class="card-title mb-0" style="font-size: 15px; font-weight: 600;">
                         <i class="fas fa-user-edit mr-2" style="color: var(--dash-accent);"></i>Data Profil Akun

@@ -20,6 +20,15 @@
         </div>
     @endif
 
+    @if(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show mb-0" role="alert">
+            <i class="fas fa-exclamation-triangle mr-1"></i> {{ session('error') }}
+            <button type="button" class="close" data-dismiss="alert" aria-label="Tutup">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    @endif
+
     <div class="scoring-shell">
         <div class="scoring-head">
             <div>
@@ -35,8 +44,14 @@
 
         <div class="scoring-actions" style="margin-top: 0;">
             <a href="{{ route('admin.test-results') }}" class="scoring-action">&larr; Kembali ke Hasil Tes</a>
-            <a href="{{ route('admin.users.assignments', $user) }}" class="scoring-action">Atur Penugasan Tes</a>
+            <a href="{{ route('admin.users.assignments', $user) }}" class="scoring-action">Atur Penugasan &amp; Urutan Tes</a>
             <a href="{{ route('admin.users') }}" class="scoring-action">{{ Auth::user()->isAdmin() ? 'Daftar User' : 'Daftar Kandidat' }}</a>
+            @if(Auth::user()->isAdmin() && $user->role === 'user' && ($user->has_taken_test || $assignments->whereIn('status', ['in_progress', 'completed'])->isNotEmpty()))
+                <button type="button" class="scoring-action" style="border-color: #FDBA74; color: #7C2D12; background: #FFEDD5;"
+                        data-toggle="modal" data-target="#resetTestModal{{ $user->id }}">
+                    <i class="fas fa-redo" aria-hidden="true"></i> Reset Tes
+                </button>
+            @endif
         </div>
     </div>
 
@@ -203,4 +218,8 @@
         </form>
     </div>
 </div>
+
+@if(Auth::user()->isAdmin() && $user->role === 'user')
+    @include('admin.partials.reset-test-modal', ['user' => $user, 'assignments' => $assignments])
+@endif
 @endsection

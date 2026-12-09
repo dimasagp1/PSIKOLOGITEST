@@ -32,30 +32,18 @@
 
 @include('test.partials.result-card-styles')
 
-<div class="psy-page">
-    <header class="psy-topbar">
-        <div class="psy-topbar-inner">
-            <a href="{{ route('home') }}" class="psy-brand">
-                <span class="psy-brand-name">PSIKOLOGITEST</span>
-                <span class="psy-brand-sub">Penilaian Psikologi</span>
-            </a>
-            <nav class="psy-nav" aria-label="Navigasi peserta">
-                <a href="{{ route('home') }}" class="psy-nav-link">Dashboard</a>
-                <a href="{{ route('test.index') }}" class="psy-nav-link">Daftar Tes</a>
-                <a href="{{ route('test.status') }}" class="psy-nav-link is-active">Status Tes</a>
-                <a href="{{ route('logout') }}" class="psy-nav-link" onclick="event.preventDefault(); document.getElementById('logout-kraeplin-result-form').submit();">Keluar</a>
-                <form id="logout-kraeplin-result-form" action="{{ route('logout') }}" method="POST" class="d-none">@csrf</form>
-            </nav>
-        </div>
-    </header>
+<div class="p-shell">
+    @include('test.partials.participant-topbar', ['logoutFormId' => 'logout-kraeplin-result-form'])
 
-    <main class="psy-main">
+    <main class="p-main">
         <div class="psy-done">
             <div class="psy-done-header">
                 <div class="psy-done-title">
-                    <span class="psy-done-check" aria-hidden="true">&#10003;</span>
+                    <span class="psy-done-check" aria-hidden="true">
+                        <i class="fas fa-check"></i>
+                    </span>
                     <div>
-                        <h1>Tes selesai</h1>
+                        <h1>Tes Selesai</h1>
                         <p>{{ $testLabel }}</p>
                     </div>
                 </div>
@@ -82,31 +70,31 @@
                     </div>
                     <div class="psy-done-stat">
                         <span>Waktu Pengerjaan</span>
-                        <strong>{{ $durationText }}</strong>
+                        <strong class="is-data">{{ $durationText }}</strong>
                     </div>
                     <div class="psy-done-stat">
                         <span>Soal Terjawab</span>
-                        <strong>{{ $answeredCount }} dari {{ $totalQuestions }}</strong>
+                        <strong class="is-data">{{ $answeredCount }} dari {{ $totalQuestions }}</strong>
                     </div>
                 </div>
 
                 <div class="psy-done-actions">
                     @if($nextAssignment)
                         @if($isNextPsychological)
-                            <a href="{{ route('test.' . $nextAssignment->test_type . '.start', $nextAssignment) }}" class="psy-done-action primary">
-                                Lanjut: {{ $nextAssignment->label() }} &rarr;
+                            <a href="{{ route('test.' . $nextAssignment->test_type . '.start', $nextAssignment) }}" class="p-btn p-btn--primary">
+                                <span>Lanjut: {{ $nextAssignment->label() }} &rarr;</span>
                             </a>
                         @else
-                            <form action="{{ route('test.start') }}" method="POST" class="d-inline">
+                            <form action="{{ route('test.start') }}" method="POST">
                                 @csrf
                                 <input type="hidden" name="assignment_id" value="{{ $nextAssignment->id }}">
-                                <button type="submit" class="psy-done-action primary">
-                                    Lanjut: {{ $nextAssignment->label() }} &rarr;
+                                <button type="submit" class="p-btn p-btn--primary">
+                                    <span>Lanjut: {{ $nextAssignment->label() }} &rarr;</span>
                                 </button>
                             </form>
                         @endif
                     @endif
-                    <a href="{{ route('test.index') }}" class="psy-done-action">Kembali ke daftar tes</a>
+                    <a href="{{ route('test.index') }}" class="p-btn p-btn--quiet">Kembali ke Daftar Tes</a>
                 </div>
             </div>
         </div>

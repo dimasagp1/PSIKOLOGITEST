@@ -41,6 +41,7 @@
     .an-bar-trigger {
         display: block;
         width: 100%;
+        min-height: 44px;
         padding: 8px 10px;
         border: 1px solid transparent;
         border-radius: 8px;
@@ -53,6 +54,10 @@
         background: var(--dash-accent-soft);
         border-color: var(--dash-accent-line);
     }
+    .an-bar-trigger:focus-visible {
+        outline: 2px solid var(--color-primary-strong);
+        outline-offset: 2px;
+    }
     .an-bar-trigger + .an-bar-trigger { margin-top: 4px; }
     .an-bar-head {
         display: flex;
@@ -63,7 +68,7 @@
         margin-bottom: 4px;
     }
     .an-bar-label { font-weight: 600; color: var(--dash-ink); }
-    .an-bar-meta { font-size: 12px; color: var(--dash-muted); white-space: nowrap; }
+    .an-bar-meta { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--dash-muted); white-space: nowrap; }
     .an-bar-track {
         height: 8px;
         border-radius: 999px;
@@ -99,8 +104,10 @@
     .an-mini-stat strong {
         display: block;
         margin-top: 2px;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
         font-size: 17px;
-        font-weight: 600;
+        font-weight: 700;
         color: var(--dash-accent-strong);
     }
     .an-papi-cols {
@@ -110,8 +117,9 @@
     }
     .an-subhead {
         margin: 0 0 8px;
+        font-family: var(--font-heading);
         font-size: 11px;
-        font-weight: 600;
+        font-weight: 700;
         letter-spacing: 0.06em;
         text-transform: uppercase;
         color: var(--dash-muted);
@@ -125,6 +133,8 @@
         border-radius: 50%;
         background: var(--dash-accent-soft);
         color: var(--dash-accent-strong);
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
         font-size: 12px;
         font-weight: 700;
     }
@@ -203,7 +213,7 @@
 
     <div class="row mb-3">
         <div class="col-lg-7 mb-3 mb-lg-0">
-            <div class="card h-100">
+            <div class="card admin-card-accent h-100">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h3 class="card-title mb-0" style="font-size: 15px; font-weight: 600;">Aktivitas Tes Selesai (14 Hari Terakhir)</h3>
                     <span class="small text-muted">Kraepelin vs Psikologis</span>
@@ -427,7 +437,7 @@
     </div>
 
     {{-- Top Kandidat Kraepelin --}}
-    <div class="card mb-3">
+    <div class="card admin-card-accent mb-3">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px;">
             <h3 class="card-title mb-0" style="font-size: 15px; font-weight: 600;">
                 Top 5 Kandidat Tes Kraepelin
@@ -522,7 +532,7 @@
     </div>
 
     {{-- Matriks Keseluruhan Kandidat --}}
-    <div class="card">
+    <div class="card admin-card-accent">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap" style="gap: 10px;">
             <div>
                 <h3 class="card-title mb-0" style="font-size: 15px; font-weight: 600;">
@@ -683,6 +693,8 @@
 document.addEventListener('DOMContentLoaded', function () {
     const canvas = document.getElementById('dailyAnalyticsChart');
     if (canvas && typeof Chart !== 'undefined') {
+        Chart.defaults.font.family = "'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif";
+        Chart.defaults.color = '#57504A';
         const daily = @json($dailyChart);
 
         new Chart(canvas.getContext('2d'), {

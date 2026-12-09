@@ -94,13 +94,13 @@
         </div>
     </div>
 
-    <div class="card">
+    <div class="card admin-card-accent">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h3 class="card-title mb-0" style="font-size: 15px; font-weight: 600;">
                 {{ $isAdmin ? 'Daftar User & Kandidat' : 'Daftar Kandidat' }}
-                <span class="badge badge-light border ml-1">{{ $users->total() }}</span>
+                <span class="badge badge-light border ml-1 font-data">{{ $users->total() }}</span>
             </h3>
-            <span class="small text-muted">
+            <span class="small text-muted font-data">
                 Menampilkan {{ $users->firstItem() ?? 0 }}–{{ $users->lastItem() ?? 0 }} dari {{ $users->total() }}
             </span>
         </div>
@@ -158,7 +158,7 @@
                                         <span class="admin-pill admin-pill--amber">Belum Tes</span>
                                     @endif
                                 </td>
-                                <td data-label="Terdaftar" class="small text-muted text-nowrap">
+                                <td data-label="Terdaftar" class="small text-muted text-nowrap font-data">
                                     {{ $user->created_at->format('d/m/Y H:i') }}
                                 </td>
                                 <td data-label="Catatan" class="{{ $isAdmin ? '' : 'mobile-cell-full' }}">
@@ -193,14 +193,11 @@
                                                     <button type="button" class="dropdown-item" data-toggle="modal" data-target="#passwordModal{{ $user->id }}">
                                                         <i class="fas fa-key mr-2 text-muted"></i> Ganti Password
                                                     </button>
-                                                    @if($user->role === 'user' && $user->has_taken_test)
+                                                    @if($user->role === 'user' && ($user->has_taken_test || $user->testAssignments->whereIn('status', ['in_progress', 'completed'])->isNotEmpty()))
                                                         <div class="dropdown-divider"></div>
-                                                        <form action="{{ route('admin.users.reset-test', $user) }}" method="POST" onsubmit="return confirm('Reset semua data tes user {{ $user->name }}? Tindakan ini tidak dapat dibatalkan.')">
-                                                            @csrf
-                                                            <button type="submit" class="dropdown-item text-warning">
-                                                                <i class="fas fa-redo mr-2"></i> Reset Tes
-                                                            </button>
-                                                        </form>
+                                                        <button type="button" class="dropdown-item text-warning" data-toggle="modal" data-target="#resetTestModal{{ $user->id }}">
+                                                            <i class="fas fa-redo mr-2"></i> Reset Tes...
+                                                        </button>
                                                     @endif
                                                     @if($user->id !== Auth::id())
                                                         <div class="dropdown-divider"></div>
@@ -268,6 +265,9 @@
 </div>
 
 @if($isAdmin)
+    @if($user->role === 'user')
+        @include('admin.partials.reset-test-modal', ['user' => $user])
+    @endif
 <!-- Password Modal -->
 <div class="modal fade" id="passwordModal{{ $user->id }}" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog">

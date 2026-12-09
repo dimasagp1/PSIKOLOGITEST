@@ -3,35 +3,26 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>PSIKOLOGITEST &mdash; Sistem Penilaian Psikologi Terpadu</title>
+    <title>PSIKOLOGITEST &mdash; Sistem Penilaian Psikologi Perusahaan</title>
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600;700&family=Lexend:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+    @include('partials.design-tokens')
     <style>
         :root {
-            --brand: #1F6F6B;
-            --brand-hover: #175A57;
-            --brand-dark: #124F4B;
-            --brand-soft: #EAF4F2;
-            --brand-line: #BFDCD7;
-            --ink: #24211E;
-            --muted: #57504A;
-            --line: #E6E0D8;
-            --surface: #FBFAF8;
-            --raised: #FFFFFF;
             --max: 1160px;
         }
         *, *::before, *::after { box-sizing: border-box; }
         body {
             margin: 0;
-            background: var(--surface);
-            color: var(--ink);
-            font-family: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            background: var(--color-surface);
+            color: var(--color-ink);
+            font-family: var(--font-body);
             line-height: 1.55;
             -webkit-font-smoothing: antialiased;
         }
         a:focus-visible, button:focus-visible {
-            outline: 2px solid var(--brand-dark);
+            outline: 2px solid var(--color-primary-strong);
             outline-offset: 2px;
         }
 
@@ -45,8 +36,8 @@
             position: sticky;
             top: 0;
             z-index: 50;
-            background: var(--raised);
-            border-bottom: 1px solid var(--line);
+            background: var(--color-card);
+            border-bottom: 1px solid var(--color-border);
         }
         .w-nav-inner {
             max-width: var(--max);
@@ -60,21 +51,37 @@
         }
         .w-brand {
             display: inline-flex;
-            flex-direction: column;
+            align-items: center;
+            gap: 11px;
             text-decoration: none;
-            color: var(--ink);
+            color: var(--color-ink);
             min-height: 44px;
+        }
+        .w-brand-mark {
+            width: 36px;
+            height: 36px;
+            border-radius: 9px;
+            background: var(--color-primary);
+            color: #FFFFFF;
+            display: grid;
+            place-items: center;
+            flex: none;
+        }
+        .w-brand-text {
+            display: flex;
+            flex-direction: column;
             justify-content: center;
         }
         .w-brand-title {
+            font-family: var(--font-heading);
             font-size: 15px;
             font-weight: 700;
-            letter-spacing: 0.14em;
+            letter-spacing: 0.12em;
             line-height: 1.2;
         }
         .w-brand-sub {
             font-size: 11.5px;
-            color: var(--muted);
+            color: var(--color-muted);
         }
         .w-nav-actions {
             display: flex;
@@ -90,29 +97,30 @@
             gap: 7px;
             min-height: 44px;
             padding: 0 18px;
-            border-radius: 8px;
+            border-radius: var(--radius-control);
             font-size: 14px;
             font-weight: 600;
             text-decoration: none;
-            border: 1px solid var(--line);
-            background: var(--raised);
-            color: var(--ink);
-            transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+            border: 1px solid var(--color-border);
+            background: var(--color-card);
+            color: var(--color-ink);
+            cursor: pointer;
+            transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
         }
         .w-btn:hover {
-            background: var(--brand-soft);
-            border-color: var(--brand-line);
-            color: var(--brand-dark);
+            background: var(--color-primary-soft);
+            border-color: var(--color-primary-line);
+            color: var(--color-primary-strong);
             transform: translateY(-1px);
         }
         .w-btn-primary {
-            background: var(--brand);
-            border-color: var(--brand);
+            background: var(--color-primary);
+            border-color: var(--color-primary);
             color: #FFFFFF;
         }
         .w-btn-primary:hover {
-            background: var(--brand-hover);
-            border-color: var(--brand-hover);
+            background: var(--color-primary-hover);
+            border-color: var(--color-primary-hover);
             color: #FFFFFF;
         }
 
@@ -120,20 +128,22 @@
         .w-hero {
             max-width: var(--max);
             margin: 0 auto;
-            padding: clamp(32px, 6vw, 68px) clamp(16px, 3vw, 24px) clamp(32px, 5vw, 56px);
+            padding: clamp(30px, 5.5vw, 64px) clamp(16px, 3vw, 24px) clamp(32px, 5vw, 56px);
             display: grid;
-            grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+            grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
             gap: clamp(24px, 4vw, 48px);
             align-items: center;
-            animation: wFadeUp 0.35s cubic-bezier(.22, 1, .36, 1) both;
+            animation: wFadeUp 0.3s cubic-bezier(.22, 1, .36, 1) both;
         }
         .w-kicker {
-            display: inline-block;
-            padding: 4px 10px;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 4px 11px;
             border-radius: 6px;
-            background: var(--brand-soft);
-            border: 1px solid var(--brand-line);
-            color: var(--brand-dark);
+            background: var(--color-primary-soft);
+            border: 1px solid var(--color-primary-line);
+            color: var(--color-primary-strong);
             font-size: 11px;
             font-weight: 700;
             letter-spacing: 0.08em;
@@ -142,16 +152,17 @@
         }
         .w-hero h1 {
             margin: 0 0 14px;
-            font-size: clamp(28px, 4vw, 42px);
+            font-family: var(--font-heading);
+            font-size: clamp(27px, 3.8vw, 40px);
             font-weight: 700;
-            line-height: 1.15;
-            letter-spacing: -0.01em;
-            color: var(--ink);
+            line-height: 1.16;
+            letter-spacing: -0.015em;
+            color: var(--color-ink);
         }
         .w-hero p.w-lead {
             margin: 0 0 24px;
-            font-size: clamp(15px, 1.8vw, 17.5px);
-            color: var(--muted);
+            font-size: clamp(15px, 1.7vw, 17px);
+            color: var(--color-muted);
             max-width: 540px;
         }
         .w-cta-row {
@@ -159,15 +170,37 @@
             flex-wrap: wrap;
             gap: 10px;
         }
+        .w-specs {
+            margin-top: 26px;
+            padding-top: 18px;
+            border-top: 1px solid var(--color-border);
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+        }
+        .w-spec-item strong {
+            display: block;
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--color-primary-strong);
+        }
+        .w-spec-item span {
+            display: block;
+            font-size: 12.5px;
+            color: var(--color-muted);
+            margin-top: 2px;
+        }
 
-        /* Preview Card */
+        /* Hero Right Preview Card */
         .w-preview {
-            background: var(--raised);
-            border: 1px solid var(--line);
-            border-top: 3px solid var(--brand);
-            border-radius: 12px;
+            background: var(--color-card);
+            border: 1px solid var(--color-border);
+            border-top: 3px solid var(--color-primary);
+            border-radius: var(--radius-card);
             padding: 18px 20px;
-            box-shadow: 0 6px 24px rgba(36, 33, 30, 0.05);
+            box-shadow: 0 8px 24px rgba(36, 33, 30, 0.05);
         }
         .w-preview-head {
             display: flex;
@@ -176,77 +209,169 @@
             gap: 8px;
             padding-bottom: 12px;
             margin-bottom: 12px;
-            border-bottom: 1px solid var(--line);
+            border-bottom: 1px solid var(--color-border);
         }
         .w-preview-head strong {
-            font-size: 14px;
-            color: var(--ink);
+            font-family: var(--font-heading);
+            font-size: 14.5px;
+            color: var(--color-ink);
         }
-        .w-preview-head span {
-            font-size: 11.5px;
+        .w-preview-badge {
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 11px;
             font-weight: 600;
-            color: var(--brand-dark);
-            background: var(--brand-soft);
-            padding: 3px 8px;
+            color: var(--color-primary-strong);
+            background: var(--color-primary-soft);
+            border: 1px solid var(--color-primary-line);
+            padding: 3px 9px;
             border-radius: 6px;
         }
         .w-mod-list {
             display: grid;
-            gap: 10px;
+            gap: 9px;
         }
         .w-mod-item {
-            display: flex;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: 12px;
+            display: grid;
+            grid-template-columns: 30px minmax(0, 1fr) auto;
+            align-items: start;
+            gap: 11px;
             padding: 11px 12px;
-            border: 1px solid var(--line);
-            border-radius: 8px;
-            background: var(--surface);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-control);
+            background: var(--color-surface);
+        }
+        .w-mod-num {
+            width: 30px;
+            height: 30px;
+            border-radius: 7px;
+            background: var(--color-card);
+            border: 1px solid var(--color-primary-line);
+            color: var(--color-primary-strong);
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 11.5px;
+            font-weight: 700;
+            display: grid;
+            place-items: center;
         }
         .w-mod-item strong {
             display: block;
-            font-size: 14px;
-            color: var(--ink);
+            font-family: var(--font-heading);
+            font-size: 13.5px;
+            color: var(--color-ink);
+            line-height: 1.3;
         }
         .w-mod-item small {
             display: block;
             font-size: 12.5px;
-            color: var(--muted);
+            color: var(--color-muted);
             margin-top: 2px;
+            line-height: 1.4;
         }
         .w-mod-meta {
             flex-shrink: 0;
             text-align: right;
-            font-size: 11.5px;
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 11px;
             font-weight: 600;
-            color: var(--brand-dark);
+            color: var(--color-primary-strong);
+            background: var(--color-primary-soft);
+            padding: 3px 8px;
+            border-radius: 6px;
             white-space: nowrap;
         }
+        .w-preview-foot {
+            margin: 12px 0 0;
+            padding-top: 10px;
+            border-top: 1px solid var(--color-border);
+            font-size: 12px;
+            color: var(--color-muted);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
 
-        /* Features */
+        /* Sections */
         .w-section {
-            border-top: 1px solid var(--line);
-            background: var(--raised);
+            border-top: 1px solid var(--color-border);
+            background: var(--color-card);
+        }
+        .w-section--surface {
+            background: var(--color-surface);
         }
         .w-section-inner {
             max-width: var(--max);
             margin: 0 auto;
-            padding: clamp(32px, 5vw, 52px) clamp(16px, 3vw, 24px);
+            padding: clamp(32px, 5vw, 50px) clamp(16px, 3vw, 24px);
         }
         .w-section-head {
-            margin-bottom: 24px;
+            margin-bottom: 22px;
+            max-width: 680px;
+        }
+        .w-section-kicker {
+            margin: 0 0 6px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--color-primary-strong);
         }
         .w-section-head h2 {
             margin: 0 0 6px;
-            font-size: clamp(20px, 2.5vw, 26px);
+            font-family: var(--font-heading);
+            font-size: clamp(20px, 2.5vw, 25px);
             font-weight: 700;
+            color: var(--color-ink);
         }
         .w-section-head p {
             margin: 0;
             font-size: 14.5px;
-            color: var(--muted);
+            color: var(--color-muted);
         }
+
+        /* Workflow Steps */
+        .w-step-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+        }
+        .w-step-card {
+            padding: 18px 20px;
+            border: 1px solid var(--color-border);
+            border-radius: 10px;
+            background: var(--color-surface);
+        }
+        .w-step-tag {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 3px 9px;
+            border-radius: 6px;
+            background: var(--color-primary-soft);
+            border: 1px solid var(--color-primary-line);
+            color: var(--color-primary-strong);
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 11px;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+        .w-step-card h3 {
+            margin: 0 0 6px;
+            font-family: var(--font-heading);
+            font-size: 15.5px;
+            font-weight: 700;
+            color: var(--color-ink);
+        }
+        .w-step-card p {
+            margin: 0;
+            font-size: 13.5px;
+            color: var(--color-muted);
+        }
+
+        /* Features */
         .w-feat-grid {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -254,17 +379,17 @@
         }
         .w-feat-card {
             padding: 18px 20px;
-            border: 1px solid var(--line);
+            border: 1px solid var(--color-border);
             border-radius: 10px;
-            background: var(--surface);
+            background: var(--color-card);
         }
         .w-feat-icon {
             width: 38px;
             height: 38px;
             border-radius: 8px;
-            background: var(--brand-soft);
-            border: 1px solid var(--brand-line);
-            color: var(--brand-dark);
+            background: var(--color-primary-soft);
+            border: 1px solid var(--color-primary-line);
+            color: var(--color-primary-strong);
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -273,46 +398,92 @@
         }
         .w-feat-card h3 {
             margin: 0 0 6px;
-            font-size: 16px;
+            font-family: var(--font-heading);
+            font-size: 15.5px;
             font-weight: 700;
+            color: var(--color-ink);
         }
         .w-feat-card p {
             margin: 0;
             font-size: 13.5px;
-            color: var(--muted);
+            color: var(--color-muted);
         }
 
         /* Footer */
         .w-footer {
-            border-top: 1px solid var(--line);
-            background: var(--surface);
-            padding: 20px clamp(16px, 3vw, 24px);
-            text-align: center;
+            border-top: 1px solid var(--color-border);
+            background: var(--color-card);
+            padding: 18px clamp(16px, 3vw, 24px);
             font-size: 13px;
-            color: var(--muted);
+            color: var(--color-muted);
+        }
+        .w-footer-inner {
+            max-width: var(--max);
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .w-footer-links {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .w-footer-links a {
+            color: var(--color-primary-strong);
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .w-footer-links a:hover {
+            text-decoration: underline;
         }
 
         @media (max-width: 900px) {
             .w-hero { grid-template-columns: 1fr; }
         }
         @media (max-width: 767.98px) {
-            .w-feat-grid { grid-template-columns: 1fr; }
+            .w-step-grid,
+            .w-feat-grid,
+            .w-specs { grid-template-columns: 1fr; }
             .w-nav-actions { width: 100%; }
             .w-nav-actions .w-btn { flex: 1 1 auto; }
             .w-cta-row .w-btn { flex: 1 1 100%; }
+            .w-mod-item { grid-template-columns: 28px minmax(0, 1fr); }
+            .w-mod-meta {
+                grid-column: 2;
+                justify-self: start;
+                margin-top: 4px;
+            }
+            .w-footer-inner {
+                flex-direction: column;
+                text-align: center;
+            }
         }
         @media (prefers-reduced-motion: reduce) {
             .w-hero { animation: none; }
-            .w-btn { transition: none; }
+            .w-btn { transition: none; transform: none; }
         }
     </style>
 </head>
 <body>
+    @php
+        $availableTests = collect(config('tests', []))
+            ->filter(fn ($item) => !empty($item['available']))
+            ->values();
+    @endphp
+
     <header class="w-nav">
         <div class="w-nav-inner">
             <a href="{{ url('/') }}" class="w-brand">
-                <span class="w-brand-title">PSIKOLOGITEST</span>
-                <span class="w-brand-sub">Sistem Penilaian Psikologi</span>
+                <span class="w-brand-mark" aria-hidden="true">
+                    <x-ui.brand-mark />
+                </span>
+                <span class="w-brand-text">
+                    <span class="w-brand-title">PSIKOLOGITEST</span>
+                    <span class="w-brand-sub">Sistem Penilaian Psikologi Perusahaan</span>
+                </span>
             </a>
 
             @if (Route::has('login'))
@@ -347,11 +518,14 @@
     <main>
         <section class="w-hero">
             <div>
-                <span class="w-kicker">Portal Asesmen Psikologi</span>
+                <span class="w-kicker">
+                    <i class="fas fa-building" aria-hidden="true"></i>
+                    <span>Portal Asesmen Psikologi Kerja</span>
+                </span>
                 <h1>Evaluasi Potensi &amp; Profil Kerja Secara Terukur</h1>
                 <p class="w-lead">
-                    Platform tes psikologi daring untuk mengukur kecepatan kerja, ketelitian, profil perilaku,
-                    kebutuhan peran, dan gaya kepemimpinan dalam satu alur yang terstruktur.
+                    Sistem asesmen psikologi perusahaan untuk mengukur kecepatan kerja, ketelitian, profil perilaku,
+                    kebutuhan peran, dan gaya kepemimpinan dalam satu alur evaluasi yang objektif.
                 </p>
 
                 @if (Route::has('login'))
@@ -365,78 +539,110 @@
                             @if (Route::has('register'))
                                 <a href="{{ route('register') }}" class="w-btn w-btn-primary">
                                     <i class="fas fa-user-plus" aria-hidden="true"></i>
-                                    <span>Mulai Daftar</span>
+                                    <span>Buat Akun Baru</span>
                                 </a>
                             @endif
                             <a href="{{ route('login') }}" class="w-btn">
                                 <i class="fas fa-sign-in-alt" aria-hidden="true"></i>
-                                <span>Sudah Punya Akun? Masuk</span>
+                                <span>Masuk ke Akun</span>
                             </a>
                         @endauth
                     </div>
                 @endif
+
+                <div class="w-specs" aria-label="Ringkasan standar sistem">
+                    <div class="w-spec-item">
+                        <strong>{{ $availableTests->count() }} Alat Tes</strong>
+                        <span>Kraepelin, MSDT, PAPI, DISC</span>
+                    </div>
+                    <div class="w-spec-item">
+                        <strong>Autosave</strong>
+                        <span>Jawaban tersimpan otomatis</span>
+                    </div>
+                    <div class="w-spec-item">
+                        <strong>Urutan Terjadwal</strong>
+                        <span>Sesuai penugasan HR</span>
+                    </div>
+                </div>
             </div>
 
             <aside class="w-preview" aria-label="Daftar modul alat tes">
                 <div class="w-preview-head">
-                    <strong>Alat Tes Tersedia</strong>
-                    <span>4 Modul Aktif</span>
+                    <strong>Katalog Alat Tes</strong>
+                    <span class="w-preview-badge">{{ $availableTests->count() }} Modul Aktif</span>
                 </div>
                 <div class="w-mod-list">
-                    <div class="w-mod-item">
-                        <div>
-                            <strong>Tes Kraepelin</strong>
-                            <small>Mengukur kecepatan, ketelitian, konsistensi, &amp; ketahanan kerja.</small>
+                    @foreach ($availableTests as $index => $test)
+                        <div class="w-mod-item">
+                            <span class="w-mod-num" aria-hidden="true">{{ str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT) }}</span>
+                            <div>
+                                <strong>{{ $test['label'] ?? '-' }}</strong>
+                                <small>{{ $test['description'] ?? '' }}</small>
+                            </div>
+                            <div class="w-mod-meta">
+                                {{ $test['question_count'] ?? 0 }} item &middot; {{ $test['duration_minutes'] ?? 0 }} mnt
+                            </div>
                         </div>
-                        <div class="w-mod-meta">50 soal &middot; 12 mnt</div>
-                    </div>
-                    <div class="w-mod-item">
-                        <div>
-                            <strong>DISC</strong>
-                            <small>Memetakan kecenderungan perilaku D, I, S, dan C.</small>
-                        </div>
-                        <div class="w-mod-meta">24 item &middot; 15 mnt</div>
-                    </div>
-                    <div class="w-mod-item">
-                        <div>
-                            <strong>PAPI Kostick</strong>
-                            <small>Mengukur 20 aspek peran kerja (Role) dan kebutuhan (Need).</small>
-                        </div>
-                        <div class="w-mod-meta">90 pasang &middot; 30 mnt</div>
-                    </div>
-                    <div class="w-mod-item">
-                        <div>
-                            <strong>MSDT</strong>
-                            <small>Mengidentifikasi orientasi tugas, relasi, dan gaya kepemimpinan.</small>
-                        </div>
-                        <div class="w-mod-meta">64 pasang &middot; 30 mnt</div>
-                    </div>
+                    @endforeach
                 </div>
+                <p class="w-preview-foot">
+                    <i class="fas fa-list-ol" aria-hidden="true"></i>
+                    <span>Urutan dan akses tiap tes mengikuti penugasan HR pada akun peserta.</span>
+                </p>
             </aside>
         </section>
 
-        <section class="w-section" aria-label="Keunggulan sistem">
+        <section class="w-section" aria-label="Alur pelaksanaan asesmen">
             <div class="w-section-inner">
                 <div class="w-section-head">
-                    <h2>Alur Asesmen yang Rapi untuk Peserta &amp; HR</h2>
-                    <p>Dirancang agar peserta dapat mengerjakan dengan tenang dan HR memperoleh analisis objektif secara langsung.</p>
+                    <p class="w-section-kicker">Alur Kerja</p>
+                    <h2>Tahapan Pelaksanaan Asesmen</h2>
+                    <p>Dirancang agar peserta dapat mengerjakan dengan tenang dan tim HR memperoleh data evaluasi yang konsisten.</p>
+                </div>
+
+                <div class="w-step-grid">
+                    <div class="w-step-card">
+                        <span class="w-step-tag">TAHAP 01</span>
+                        <h3>Aktivasi &amp; Masuk Akun</h3>
+                        <p>Peserta mendaftar atau masuk menggunakan akun resmi untuk melihat daftar modul tes yang telah dijadwalkan.</p>
+                    </div>
+                    <div class="w-step-card">
+                        <span class="w-step-tag">TAHAP 02</span>
+                        <h3>Pengerjaan Sesuai Urutan</h3>
+                        <p>Tes dikerjakan berurutan sesuai pengaturan HR dengan timer terpusat dan penyimpanan jawaban otomatis.</p>
+                    </div>
+                    <div class="w-step-card">
+                        <span class="w-step-tag">TAHAP 03</span>
+                        <h3>Skoring &amp; Evaluasi HR</h3>
+                        <p>Hasil dihitung otomatis menjadi profil Kraepelin, DISC, PAPI Kostick, dan MSDT beserta laporan siap ekspor.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="w-section w-section--surface" aria-label="Keunggulan sistem">
+            <div class="w-section-inner">
+                <div class="w-section-head">
+                    <p class="w-section-kicker">Standar Sistem</p>
+                    <h2>Terstruktur untuk Kebutuhan Perusahaan</h2>
+                    <p>Mendukung asesmen rekrutmen maupun evaluasi internal dengan pencatatan yang rapi dan dapat diaudit.</p>
                 </div>
 
                 <div class="w-feat-grid">
                     <div class="w-feat-card">
                         <div class="w-feat-icon"><i class="fas fa-clock" aria-hidden="true"></i></div>
-                        <h3>Timer &amp; Autosave Otomatis</h3>
-                        <p>Batas waktu berjalan akurat di server dengan penyimpanan jawaban otomatis selama tes berlangsung.</p>
+                        <h3>Timer &amp; Autosave Akurat</h3>
+                        <p>Batas waktu dikontrol langsung di server dengan penyimpanan jawaban berkala selama sesi pengerjaan berjalan.</p>
                     </div>
                     <div class="w-feat-card">
                         <div class="w-feat-icon"><i class="fas fa-calculator" aria-hidden="true"></i></div>
-                        <h3>Skoring Terstandar</h3>
-                        <p>Menghitung komponen Kraepelin (Panker, Tianker, Janker, Hanker), DISC, PAPI Kostick, hingga MSDT secara otomatis.</p>
+                        <h3>Skoring Psikometri Terstandar</h3>
+                        <p>Menghitung indikator Kraepelin (Panker, Tianker, Janker, Hanker), DISC, PAPI Kostick, dan MSDT secara konsisten.</p>
                     </div>
                     <div class="w-feat-card">
-                        <div class="w-feat-icon"><i class="fas fa-chart-line" aria-hidden="true"></i></div>
-                        <h3>Analitik &amp; Laporan HR</h3>
-                        <p>Dilengkapi ringkasan profil lintas tes, peringkat performa, ekspor CSV, serta laporan PDF siap cetak.</p>
+                        <div class="w-feat-icon"><i class="fas fa-file-alt" aria-hidden="true"></i></div>
+                        <h3>Analitik &amp; Laporan PDF</h3>
+                        <p>Dilengkapi ringkasan profil lintas tes, catatan evaluator HR, ekspor data CSV, serta laporan PDF siap cetak.</p>
                     </div>
                 </div>
             </div>
@@ -444,7 +650,21 @@
     </main>
 
     <footer class="w-footer">
-        &copy; {{ date('Y') }} PSIKOLOGITEST &mdash; Sistem Penilaian Psikologi Kerja.
+        <div class="w-footer-inner">
+            <span>&copy; {{ date('Y') }} PSIKOLOGITEST &mdash; Sistem Penilaian Psikologi Kerja.</span>
+            @if (Route::has('login'))
+                <div class="w-footer-links">
+                    @auth
+                        <a href="{{ (Auth::user()->isAdmin() || Auth::user()->isHR()) ? route('admin.dashboard') : url('/home') }}">Dashboard</a>
+                    @else
+                        <a href="{{ route('login') }}">Masuk</a>
+                        @if (Route::has('register'))
+                            <a href="{{ route('register') }}">Daftar</a>
+                        @endif
+                    @endauth
+                </div>
+            @endif
+        </div>
     </footer>
 </body>
 </html>

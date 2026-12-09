@@ -60,6 +60,11 @@ class TestController extends Controller
             return redirect()->route('test.index')->with('error', 'Tes tidak tersedia atau belum ditugaskan.');
         }
 
+        if ($blocking = $assignment->blockingPreviousAssignment()) {
+            return redirect()->route('test.index')
+                ->with('error', "Kerjakan {$blocking->label()} (Urutan {$blocking->urutan}) terlebih dahulu sebelum memulai {$assignment->label()}.");
+        }
+
         if (TestSession::where('user_id', $user->id)->where('is_completed', false)->exists()) {
             return redirect()->route('test.index')->with('error', 'Anda masih memiliki tes yang belum selesai.');
         }

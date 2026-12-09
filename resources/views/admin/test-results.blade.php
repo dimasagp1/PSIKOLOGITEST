@@ -45,11 +45,11 @@
         </div>
     </div>
 
-    <div class="card">
+    <div class="card admin-card-accent">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h3 class="card-title mb-0" style="font-size: 15px; font-weight: 600;">
                 Daftar Hasil Kandidat
-                <span class="badge badge-light border ml-1">{{ $candidates->total() }}</span>
+                <span class="badge badge-light border ml-1 font-data">{{ $candidates->total() }}</span>
             </h3>
         </div>
         <div class="card-body p-0">
@@ -92,14 +92,14 @@
                                     </td>
                                     <td data-label="Progres">
                                         @if($summary['assigned_total'] > 0)
-                                            <span class="admin-pill {{ $summary['assigned_completed'] >= $summary['assigned_total'] ? 'admin-pill--green' : 'admin-pill--teal' }}">
+                                            <span class="admin-pill font-data {{ $summary['assigned_completed'] >= $summary['assigned_total'] ? 'admin-pill--green' : 'admin-pill--teal' }}">
                                                 {{ $summary['assigned_completed'] }} / {{ $summary['assigned_total'] }} tes
                                             </span>
                                         @else
-                                            <span class="admin-pill admin-pill--green">{{ count($items) }} tes</span>
+                                            <span class="admin-pill admin-pill--green font-data">{{ count($items) }} tes</span>
                                         @endif
                                     </td>
-                                    <td data-label="Terakhir Selesai" class="text-nowrap small text-muted">
+                                    <td data-label="Terakhir Selesai" class="text-nowrap small text-muted font-data">
                                         {{ $summary['latest_at'] ? $summary['latest_at']->format('d/m/Y H:i') : '-' }}
                                     </td>
                                     <td class="text-right text-nowrap mobile-cell-actions">

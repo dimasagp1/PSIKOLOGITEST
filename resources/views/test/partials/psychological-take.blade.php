@@ -6,29 +6,41 @@
 
 <style>
     .psy-shell {
-        --brand: #1F6F6B;
-        --brand-dark: #124F4B;
-        --ink: #24211E;
-        --muted: #6E665F;
-        --line: #E6E0D8;
-        background: #FBFAF8;
-        font-family: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        --brand: var(--color-primary, #1F6F6B);
+        --brand-dark: var(--color-primary-strong, #124F4B);
+        --brand-soft: var(--color-primary-soft, #EAF4F2);
+        --brand-line: var(--color-primary-line, #BFDCD7);
+        --ink: var(--color-ink, #24211E);
+        --muted: var(--color-muted-soft, #6E665F);
+        --line: var(--color-border, #E6E0D8);
+        background: var(--color-surface, #FBFAF8);
+        font-family: var(--font-body, 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif);
         border: 1px solid var(--line);
-        border-radius: 16px;
+        border-top: 3px solid var(--brand);
+        border-radius: var(--radius-card, 12px);
         overflow: hidden;
-        box-shadow: 0 14px 36px rgba(15, 23, 42, .08);
+        box-shadow: 0 10px 28px rgba(36, 33, 30, .06);
         position: relative;
     }
     .psy-shell * { box-sizing: border-box; }
-    .psy-header {
-        height: 64px; background: #fff; border-bottom: 1px solid var(--line);
-        display: flex; align-items: center; justify-content: space-between;
-        padding: 0 24px;
+    .psy-shell a:focus-visible,
+    .psy-shell button:focus-visible,
+    .psy-shell input:focus-visible {
+        outline: 2px solid var(--brand-dark);
+        outline-offset: 2px;
     }
-    .psy-brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 16px; }
+    .psy-header {
+        min-height: 62px; background: #fff; border-bottom: 1px solid var(--line);
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 8px 24px; gap: 12px;
+    }
+    .psy-brand { display: flex; align-items: center; gap: 10px; }
+    .psy-brand-text { display: flex; flex-direction: column; justify-content: center; }
+    .psy-brand-name { font-family: var(--font-heading, 'Lexend', sans-serif); font-weight: 700; font-size: 14.5px; letter-spacing: .12em; color: var(--ink); line-height: 1.2; }
+    .psy-brand-sub { font-size: 11px; color: var(--muted); }
     .psy-logo {
-        width: 28px; height: 28px; border-radius: 8px; background: var(--brand);
-        color: #fff; display: grid; place-items: center; font-size: 13px;
+        width: 34px; height: 34px; border-radius: 8px; background: var(--brand);
+        color: #fff; display: grid; place-items: center; flex: none;
     }
     .psy-user { display: flex; align-items: center; gap: 10px; }
     .psy-user-text { text-align: right; }
@@ -60,15 +72,15 @@
 
     .psy-main { padding: 22px 28px 60px; }
     .psy-progress-strip { margin-bottom: 18px; }
-    .psy-progress-top { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: #6E665F; margin-bottom: 8px; }
-    .psy-save { color: #15803d; font-size: 10px; font-weight: 800; }
+    .psy-progress-top { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-mono, monospace); font-variant-numeric: tabular-nums; font-size: 11.5px; font-weight: 600; color: #57504A; margin-bottom: 8px; }
+    .psy-save { color: var(--color-success, #059669); font-family: var(--font-body, sans-serif); font-size: 11.5px; font-weight: 700; }
     .psy-save.saving { color: #b45309; }
     .psy-save.fail { color: #dc2626; }
     .psy-progress { height: 7px; background: #E6E0D8; border-radius: 99px; overflow: hidden; }
     .psy-progress i { display: block; height: 100%; width: 0; background: var(--brand); border-radius: 99px; transition: width .35s; }
 
-    .psy-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 26px 30px 30px; box-shadow: 0 6px 20px rgba(15, 23, 42, .04); }
-    .psy-q-label { color: var(--brand); font-weight: 800; font-size: 11px; letter-spacing: .1em; margin-bottom: 8px; }
+    .psy-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 24px 28px 28px; box-shadow: 0 4px 16px rgba(36, 33, 30, .04); }
+    .psy-q-label { font-family: var(--font-heading, 'Lexend', sans-serif); color: var(--brand-dark); font-weight: 700; font-size: 12px; letter-spacing: .08em; margin-bottom: 6px; }
     .psy-q-desc { color: #6E665F; font-size: 13px; margin: 0 0 22px; max-width: 660px; line-height: 1.6; }
 
     .psy-option {
@@ -116,14 +128,16 @@
     .psy-nav-close { display: none; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; background: none; border: none; color: var(--brand); font-size: 11px; font-weight: 800; cursor: pointer; }
     .psy-timer {
         background: #fff5f5; border: 1px solid #fecaca; color: #dc2626;
-        font-family: "Courier New", monospace; font-weight: 800; font-size: 22px;
+        font-family: var(--font-mono, "Fira Code", monospace); font-variant-numeric: tabular-nums;
+        font-weight: 700; font-size: 22px;
         padding: 10px 14px; border-radius: 12px; text-align: center; letter-spacing: 2px; margin-bottom: 20px;
     }
     .psy-timer small { display: block; font-family: inherit; font-size: 9px; letter-spacing: .12em; color: #f87171; margin-top: 3px; }
     .psy-num-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
     .psy-num {
-        aspect-ratio: 1; border-radius: 9px; border: 1px solid var(--line); background: #fff;
-        color: #6E665F; font-weight: 700; font-size: 11px; display: grid; place-items: center;
+        aspect-ratio: 1; border-radius: 8px; border: 1px solid var(--line); background: #fff;
+        color: #57504A; font-family: var(--font-mono, monospace); font-variant-numeric: tabular-nums;
+        font-weight: 700; font-size: 11px; display: grid; place-items: center;
         position: relative; cursor: pointer; padding: 0;
     }
     .psy-num.done { background: #EAF4F2; border-color: #BFDCD7; color: var(--brand-dark); }
@@ -162,7 +176,7 @@
             background: #fff; border-top: 1px solid var(--line); padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
             z-index: 1040; box-shadow: 0 -6px 18px rgba(15, 23, 42, .06);
         }
-        .psy-mobile-meta { display: grid; font-size: 10px; font-weight: 800; color: #dc2626; min-width: 62px; }
+        .psy-mobile-meta { display: grid; font-family: var(--font-mono, monospace); font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 700; color: #dc2626; min-width: 66px; }
         .psy-mobile-meta span:last-child { color: var(--muted); }
         .psy-mobile-bar .psy-btn { flex: 1; padding: 11px 8px; }
         .psy-mobile-bar .psy-submit { padding: 11px 16px; font-size: 12px; }
@@ -216,7 +230,15 @@
 
 <div class="psy-shell">
     <header class="psy-header">
-        <div class="psy-brand"><span class="psy-logo">P</span> PSIKOLOGITEST</div>
+        <div class="psy-brand">
+            <span class="psy-logo" aria-hidden="true">
+                <x-ui.brand-mark />
+            </span>
+            <div class="psy-brand-text">
+                <span class="psy-brand-name">PSIKOLOGITEST</span>
+                <span class="psy-brand-sub">Sistem Penilaian Psikologi Perusahaan</span>
+            </div>
+        </div>
         <div class="psy-user">
             <div class="psy-user-text">
                 <strong>{{ Auth::user()->name }}</strong>
@@ -383,17 +405,17 @@
 <div id="psychDialog" class="modal" tabindex="-1" role="dialog" aria-modal="true"
      style="display: none; background-color: rgba(0, 0, 0, .55); z-index: 2000;">
     <div class="modal-dialog modal-dialog-centered" role="document">
-        <div class="modal-content shadow-lg">
-            <div class="modal-header bg-warning">
-                <h5 class="modal-title" id="psychDialogTitle">Perhatian</h5>
+        <div class="modal-content shadow-lg" style="border: 1px solid var(--color-border, #E6E0D8); border-top: 3px solid var(--color-primary, #1F6F6B); border-radius: 12px; overflow: hidden;">
+            <div class="modal-header" style="background: #FFFFFF; border-bottom: 1px solid var(--color-border, #E6E0D8);">
+                <h5 class="modal-title" id="psychDialogTitle" style="font-family: var(--font-heading, sans-serif); font-weight: 700; color: var(--color-ink, #24211E);">Perhatian</h5>
                 <button type="button" class="close" id="psychDialogClose" aria-label="Tutup">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
-            <div class="modal-body" id="psychDialogBody"></div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" id="psychDialogCancel">Tutup</button>
-                <button type="button" class="btn btn-primary" id="psychDialogConfirm">OK</button>
+            <div class="modal-body" id="psychDialogBody" style="color: var(--color-ink, #24211E); font-size: 14px;"></div>
+            <div class="modal-footer" style="background: var(--color-surface, #FBFAF8); border-top: 1px solid var(--color-border, #E6E0D8);">
+                <button type="button" class="btn btn-outline-secondary" id="psychDialogCancel">Tutup</button>
+                <button type="button" class="btn btn-primary" id="psychDialogConfirm" style="background: var(--color-primary, #1F6F6B); border-color: var(--color-primary, #1F6F6B);">OK</button>
             </div>
         </div>
     </div>

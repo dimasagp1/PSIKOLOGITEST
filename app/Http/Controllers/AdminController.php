@@ -150,7 +150,7 @@ class AdminController extends Controller
         $role = Auth::user()->isHR() ? 'user' : (string) $request->input('role', '');
         $testStatus = (string) $request->input('test_status', '');
 
-        $users = User::with(['kraeplinTests', 'testAssignments'])
+        $users = User::with(['kraeplinTests', 'testAssignments', 'psychologicalTestResults'])
             ->when(Auth::user()->isHR(), function ($query) {
                 $query->where('role', 'user');
             })
@@ -278,33 +278,66 @@ class AdminController extends Controller
         return redirect()->route('admin.users')->with('success', 'User berhasil dihapus.');
     }
 
-    public function resetUserTest(User $user)
+    public function resetUserTest(Request $request, User $user)
     {
         $this->requireAdminOnly();
 
-        // Hapus hasil lama, tapi pertahankan penugasan agar bisa diulang.
-        PsychologicalTestResult::where('user_id', $user->id)->delete();
-
-        TestAssignment::where('user_id', $user->id)
-            ->where('status', '!=', 'cancelled')
-            ->update([
-                'status' => 'assigned',
-                'started_at' => null,
-                'completed_at' => null,
-            ]);
-
-        KraeplinTest::where('user_id', $user->id)->delete();
-        TestSession::where('user_id', $user->id)->delete();
-
-        if ($user->id === Auth::id() && $request->role !== 'admin') {
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'Anda tidak dapat mengubah role akun Anda sendiri.');
+        if ($user->role !== 'user') {
+            return redirect()->back()->with('error', 'Hanya data tes peserta yang dapat direset.');
         }
 
-        $user->update(['has_taken_test' => false]);
+        $availableTypes = ['kraeplin', 'disc', 'papi', 'msdt'];
+        $scope = $request->input('scope', 'all');
 
-        return redirect()->back()->with('success', 'Data tes user berhasil direset.');
+        $request->validate([
+            'scope' => 'nullable|in:all,selected',
+            'tests' => 'nullable|array',
+            'tests.*' => 'in:' . implode(',', $availableTypes),
+        ]);
+
+        $typesToReset = $scope === 'selected'
+            ? array_values(array_unique($request->input('tests', [])))
+            : $availableTypes;
+
+        if (empty($typesToReset)) {
+            return redirect()->back()->with('error', 'Pilih minimal satu tes yang ingin direset.');
+        }
+
+        DB::transaction(function () use ($user, $typesToReset) {
+            if (in_array('kraeplin', $typesToReset, true)) {
+                KraeplinTest::where('user_id', $user->id)->delete();
+                TestSession::where('user_id', $user->id)->delete();
+            }
+
+            $psychTypes = array_values(array_intersect($typesToReset, ['disc', 'papi', 'msdt']));
+            if (!empty($psychTypes)) {
+                PsychologicalTestResult::where('user_id', $user->id)
+                    ->whereIn('test_type', $psychTypes)
+                    ->delete();
+            }
+
+            TestAssignment::where('user_id', $user->id)
+                ->whereIn('test_type', $typesToReset)
+                ->where('status', '!=', 'cancelled')
+                ->update([
+                    'status' => 'assigned',
+                    'started_at' => null,
+                    'completed_at' => null,
+                ]);
+
+            $user->refreshTestStatus();
+        });
+
+        if ($scope === 'selected' && count($typesToReset) < count($availableTypes)) {
+            $labels = array_map(
+                fn (string $type) => config("tests.{$type}.label", strtoupper($type)),
+                $typesToReset
+            );
+
+            return redirect()->back()->with('success', 'Data tes (' . implode(', ', $labels) . ') berhasil direset.');
+        }
+
+        return redirect()->back()->with('success', 'Seluruh data tes user berhasil direset.');
     }
 
 public function editAssignments(User $user)
@@ -316,6 +349,7 @@ public function editAssignments(User $user)
         $tests = config('tests');
         $assignments = $user->testAssignments()
             ->where('status', '!=', 'cancelled')
+            ->orderByRaw('urutan is null, urutan asc')
             ->get()
             ->keyBy('test_type');
 
@@ -336,15 +370,34 @@ public function editAssignments(User $user)
         $request->validate([
             'tests' => 'nullable|array',
             'tests.*' => 'in:' . $allowed,
+            'urutan' => 'nullable|array',
+            'urutan.*' => 'nullable|integer|min:1|max:99',
         ]);
 
         $selected = array_values(array_unique($request->input('tests', [])));
+        $orderInput = $request->input('urutan', []);
 
-        foreach ($selected as $type) {
+        // Pertahankan urutan yang dikirim juga untuk tes aktif/selesai yang checkbox-nya terkunci
+        $lockedAssignments = $user->testAssignments()
+            ->whereIn('status', ['in_progress', 'completed'])
+            ->get();
+        foreach ($lockedAssignments as $locked) {
+            $rawOrder = $orderInput[$locked->test_type] ?? null;
+            if ($rawOrder !== null && $rawOrder !== '' && (int) $rawOrder >= 1) {
+                $locked->update(['urutan' => (int) $rawOrder]);
+            }
+        }
+
+        foreach ($selected as $idx => $type) {
             $assignment = TestAssignment::firstOrNew([
                 'user_id' => $user->id,
                 'test_type' => $type,
             ]);
+
+            $rawOrder = $orderInput[$type] ?? null;
+            $orderValue = ($rawOrder !== null && $rawOrder !== '' && (int) $rawOrder >= 1)
+                ? (int) $rawOrder
+                : ($assignment->urutan ?: ($idx + 1));
 
             if (!$assignment->exists || $assignment->status === 'cancelled') {
                 $assignment->assigned_by = auth()->id();
@@ -354,6 +407,7 @@ public function editAssignments(User $user)
                 $assignment->completed_at = null;
             }
 
+            $assignment->urutan = $orderValue;
             $assignment->save();
         }
 
@@ -366,7 +420,7 @@ public function editAssignments(User $user)
 
         $user->refreshTestStatus();
 
-        return redirect()->route('admin.users')->with('success', 'Penugasan tes berhasil disimpan.');
+        return redirect()->route('admin.users')->with('success', 'Penugasan & urutan tes berhasil disimpan.');
     }
 
 public function changePassword(Request $request, User $user)

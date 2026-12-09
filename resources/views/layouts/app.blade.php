@@ -9,23 +9,11 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
-    
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600;700&family=Lexend:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+
+    @include('partials.design-tokens')
+
     <style>
-        :root {
-            --shell-max: 1200px;
-            --shell-pad: clamp(16px, 2vw, 24px);
-            --dash-accent: #1F6F6B;
-            --dash-accent-hover: #175A57;
-            --dash-accent-strong: #124F4B;
-            --dash-accent-soft: #EAF4F2;
-            --dash-accent-line: #BFDCD7;
-            --dash-ink: #24211E;
-            --dash-muted: #6E665F;
-            --dash-line: #E6E0D8;
-            --dash-surface: #FBFAF8;
-            --dash-raised: #FFFFFF;
-        }
 
         /* Layout Dasar */
         .wrapper {
@@ -127,25 +115,41 @@
         }
         .app-brand {
             display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            min-height: 44px;
+            text-decoration: none;
+            color: var(--color-ink);
+        }
+        .app-brand:hover { color: var(--color-ink); text-decoration: none; }
+        .app-brand-mark {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            background: var(--color-primary);
+            color: #FFFFFF;
+            display: grid;
+            place-items: center;
+            flex: none;
+        }
+        .app-brand-text {
+            display: inline-flex;
             flex-direction: column;
             justify-content: center;
-            min-height: 44px;
-            padding: 4px 0;
-            text-decoration: none;
-            color: var(--dash-ink);
         }
-        .app-brand:hover { text-decoration: none; color: var(--dash-ink); }
         .app-brand-title {
-            font-size: 14px;
+            font-family: var(--font-heading);
+            font-size: 14.5px;
             font-weight: 700;
-            letter-spacing: 0.14em;
-            color: var(--dash-ink);
+            letter-spacing: 0.12em;
+            color: var(--color-ink);
             line-height: 1.2;
         }
         .app-brand-sub {
             font-size: 11px;
-            color: #57504A;
-            margin-top: 1px;
+            color: var(--color-muted);
+            margin-top: 2px;
+            line-height: 1.2;
         }
         .app-nav-toggle {
             display: none;
@@ -290,10 +294,12 @@
             flex-shrink: 0;
         }
         .app-role-badge {
-            padding: 2px 6px;
+            padding: 2px 7px;
             border-radius: 5px;
-            background: var(--dash-accent-soft);
-            color: var(--dash-accent-strong);
+            background: var(--color-primary-soft);
+            border: 1px solid var(--color-primary-line);
+            color: var(--color-primary-strong);
+            font-family: var(--font-mono);
             font-size: 10.5px;
             font-weight: 700;
             letter-spacing: 0.04em;
@@ -404,13 +410,20 @@
             }
         }
         body:not(.test-shell):not(.dashboard-shell):not(.test-list-shell):not(.test-status-shell) .card {
-            border: 1px solid var(--dash-line);
-            border-radius: 10px;
-            box-shadow: 0 1px 2px rgba(36, 33, 30, 0.04);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-card);
+            box-shadow: 0 2px 8px rgba(36, 33, 30, 0.04);
+        }
+        body:not(.test-shell):not(.dashboard-shell):not(.test-list-shell):not(.test-status-shell) .card.admin-card-accent {
+            border-top: 3px solid var(--color-primary);
+        }
+        body:not(.test-shell):not(.dashboard-shell):not(.test-list-shell):not(.test-status-shell) .card-title {
+            font-family: var(--font-heading);
+            color: var(--color-ink);
         }
         body:not(.test-shell):not(.dashboard-shell):not(.test-list-shell):not(.test-status-shell) .card-header {
-            background: var(--dash-raised);
-            border-bottom: 1px solid var(--dash-line);
+            background: var(--color-card);
+            border-bottom: 1px solid var(--color-border);
         }
         body:not(.test-shell):not(.dashboard-shell):not(.test-list-shell):not(.test-status-shell) .card-header.bg-primary,
         body:not(.test-shell):not(.dashboard-shell):not(.test-list-shell):not(.test-status-shell) .card-header.bg-success {
@@ -427,23 +440,24 @@
         }
         .admin-page-kicker {
             margin: 0 0 3px;
-            color: var(--dash-muted);
+            color: var(--color-primary-strong);
             font-size: 11px;
-            font-weight: 600;
+            font-weight: 700;
             letter-spacing: 0.08em;
             text-transform: uppercase;
         }
         .admin-page-title {
             margin: 0;
-            font-size: 22px;
-            font-weight: 600;
-            color: var(--dash-ink);
+            font-family: var(--font-heading);
+            font-size: 23px;
+            font-weight: 700;
+            color: var(--color-ink);
             line-height: 1.2;
         }
         .admin-page-sub {
-            margin: 3px 0 0;
-            color: var(--dash-muted);
-            font-size: 13px;
+            margin: 4px 0 0;
+            color: var(--color-muted);
+            font-size: 13.5px;
         }
         .admin-page-actions {
             display: flex;
@@ -461,28 +475,37 @@
             flex-direction: column;
             justify-content: space-between;
             padding: 16px 18px;
-            border: 1px solid var(--dash-line);
-            border-top: 3px solid var(--dash-line);
-            border-radius: 10px;
-            background: var(--dash-raised);
-            color: var(--dash-ink);
+            border: 1px solid var(--color-border);
+            border-top: 3px solid var(--color-border);
+            border-radius: var(--radius-card);
+            background: var(--color-card);
+            color: var(--color-ink);
             text-decoration: none;
+            transition: border-color 0.15s ease, transform 0.14s ease, box-shadow 0.15s ease;
         }
-        .admin-kpi:hover { color: var(--dash-ink); text-decoration: none; border-color: var(--dash-accent-line); }
-        .admin-kpi--accent { border-top-color: var(--dash-accent); }
-        .admin-kpi--warn { border-top-color: #D97706; }
+        .admin-kpi:hover {
+            color: var(--color-ink);
+            text-decoration: none;
+            border-color: var(--color-primary-line);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 14px rgba(36, 33, 30, 0.05);
+        }
+        .admin-kpi--accent { border-top-color: var(--color-primary); }
+        .admin-kpi--warn { border-top-color: var(--color-warning); }
         .admin-kpi-label {
-            color: var(--dash-muted);
+            color: var(--color-muted);
             font-size: 11px;
-            font-weight: 600;
+            font-weight: 700;
             letter-spacing: 0.06em;
             text-transform: uppercase;
         }
         .admin-kpi-value {
-            margin: 6px 0 2px;
+            margin: 6px 0 3px;
+            font-family: var(--font-heading);
+            font-variant-numeric: tabular-nums;
             font-size: 26px;
-            font-weight: 600;
-            color: var(--dash-ink);
+            font-weight: 700;
+            color: var(--color-ink);
             line-height: 1.15;
         }
         .admin-kpi-foot {
@@ -738,15 +761,20 @@
     <nav class="main-header navbar navbar-light" aria-label="Navigasi utama">
         <div class="app-topbar-inner">
             <a href="{{ $isStaff ? route('admin.dashboard') : route('home') }}" class="app-brand">
-                <span class="app-brand-title">PSIKOLOGITEST</span>
-                <span class="app-brand-sub">
-                    @if($authUser->isAdmin())
-                        Panel Admin
-                    @elseif($authUser->isHR())
-                        Panel HR
-                    @else
-                        Penilaian Psikologi
-                    @endif
+                <span class="app-brand-mark" aria-hidden="true">
+                    <x-ui.brand-mark />
+                </span>
+                <span class="app-brand-text">
+                    <span class="app-brand-title">PSIKOLOGITEST</span>
+                    <span class="app-brand-sub">
+                        @if($authUser->isAdmin())
+                            Panel Admin &middot; Penilaian Perusahaan
+                        @elseif($authUser->isHR())
+                            Panel HR &middot; Penilaian Perusahaan
+                        @else
+                            Sistem Penilaian Psikologi
+                        @endif
+                    </span>
                 </span>
             </a>
 

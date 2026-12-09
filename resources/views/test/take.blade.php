@@ -8,101 +8,129 @@
     <header class="kt-topbar">
         <div class="kt-topbar-inner">
             <a href="{{ route('home') }}" class="kt-brand">
-                <span class="kt-brand-name">PSIKOLOGITEST</span>
-                <span class="kt-brand-sub">Penilaian Psikologi</span>
+                <span class="kt-brand-mark" aria-hidden="true">
+                    <x-ui.brand-mark />
+                </span>
+                <span class="kt-brand-text">
+                    <span class="kt-brand-name">PSIKOLOGITEST</span>
+                    <span class="kt-brand-sub">Sistem Penilaian Psikologi Perusahaan</span>
+                </span>
             </a>
             <nav class="kt-nav" aria-label="Navigasi peserta">
                 <a href="{{ route('home') }}" class="kt-nav-link">Dashboard</a>
                 <a href="{{ route('test.index') }}" class="kt-nav-link">Daftar Tes</a>
                 <a href="{{ route('test.status') }}" class="kt-nav-link">Status Tes</a>
-                <a href="{{ route('logout') }}" class="kt-nav-link" onclick="event.preventDefault(); document.getElementById('logout-kraepelin-form').submit();">Keluar</a>
+                <a href="{{ route('logout') }}" class="kt-nav-link kt-nav-link--logout" onclick="event.preventDefault(); document.getElementById('logout-kraepelin-form').submit();">Keluar</a>
                 <form id="logout-kraepelin-form" action="{{ route('logout') }}" method="POST" class="d-none">@csrf</form>
             </nav>
         </div>
     </header>
 
     <main class="kt-main">
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-md-8 offset-md-2">
-            <div class="card">
-                <div class="card-header bg-warning">
-                    <h3 class="card-title text-white">
-                        <i class="fas fa-edit"></i> Tes Kraepelin - Sedang Berlangsung
-                    </h3>
-                    <div class="card-tools">
-                        <span class="badge badge-danger" id="total-timer">12:00</span>
-                        <span class="badge badge-info ml-2" id="question-timer">15</span>
+        <div class="kt-layout">
+            <section class="kt-card" aria-labelledby="kt-title">
+                <div class="kt-card-head">
+                    <div>
+                        <p class="kt-kicker">Sesi Aktif &middot; Kecepatan &amp; Ketelitian</p>
+                        <h1 id="kt-title" class="kt-title">Tes Kraepelin</h1>
+                    </div>
+                    <div class="kt-timers" aria-label="Penghitung waktu tes">
+                        <div class="kt-timer-box kt-timer-box--total">
+                            <span class="kt-timer-label">Sisa Total</span>
+                            <span class="kt-timer-val" id="total-timer">12:00</span>
+                        </div>
+                        <div class="kt-timer-box kt-timer-box--question">
+                            <span class="kt-timer-label">Waktu Soal</span>
+                            <span class="badge badge-info ml-2" id="question-timer">15</span>
+                        </div>
                     </div>
                 </div>
-                <div class="card-body text-center">
-                    <!-- Progress Bar -->
-                    <div class="progress mb-4" style="height: 20px;">
-                        <div id="progress-bar" class="progress-bar bg-success progress-bar-striped progress-bar-animated" 
-                             role="progressbar" style="width: 0%" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
-                            <span id="progress-text" class="font-weight-bold">0%</span>
-                        </div>
-                    </div>
-                    
-                    <!-- Soal Display -->
-                    <div class="card bg-light mb-4">
-                        <div class="card-body py-5">
-                            <div class="display-4 font-weight-bold text-primary mb-3" id="question-display">
-                                {{ $session->current_test_data[$session->current_position]['number1'] }} + 
-                                {{ $session->current_test_data[$session->current_position]['number2'] }}
-                            </div>
-                            <small class="text-muted">Soal <span id="current-number">{{ $session->current_position + 1 }}</span> dari {{ count($session->current_test_data) }}</small>
-                        </div>
-                    </div>
-                    
-                    <!-- Form Jawaban -->
-                    <form id="answer-form" class="mt-4">
-                        @csrf
-                        <div class="form-group">
-                            <label for="answer-input" class="h5">Jawaban Anda:</label>
-                            <input type="number" 
-                                   class="form-control form-control-lg text-center mx-auto" 
-                                   id="answer-input" 
-                                   min="2" 
-                                   max="18" 
-                                   required 
-                                   autofocus
-                                   style="font-size: 2rem; height: 80px; width: 200px;"
-                                   placeholder="?">
-                            <small class="form-text text-muted mt-2">
-                                Tekan <kbd>Enter</kbd> untuk submit jawaban
-                            </small>
-                        </div>
-                        
-                        <div class="btn-group mt-3" role="group">
-                            <button type="submit" class="btn btn-primary btn-lg px-4" id="submit-btn">
-                                <i class="fas fa-arrow-right"></i> Jawab & Lanjut
-                            </button>
-                            <button type="button" class="btn btn-secondary btn-lg px-4" id="skip-btn">
-                                <i class="fas fa-forward"></i> Lewati
-                            </button>
-                            <button type="button" class="btn btn-success btn-lg px-4" id="complete-btn">
-                                <i class="fas fa-check-circle"></i> Selesai
-                            </button>
-                        </div>
-                    </form>
 
-                    <!-- Info Penting -->
-                    <div class="alert alert-info mt-4">
-                        <h6><i class="fas fa-lightbulb"></i> Informasi Tes:</h6>
-                        <ul class="mb-0">
-                            <li>Setiap soal memiliki waktu <strong>15 detik</strong></li>
-                            <li>Soal akan otomatis dilewati setelah 15 detik</li>
-                            <li>Total waktu tes: <strong>12 menit</strong></li>
-                            <li>Gunakan tombol "Lewati" untuk langsung ke soal berikutnya</li>
-                            <li>Gunakan tombol "Selesai" untuk mengakhiri tes kapan saja</li>
-                        </ul>
+                <div class="kt-progress-wrap">
+                    <div class="kt-progress-meta">
+                        <span>Soal <strong id="current-number">{{ $session->current_position + 1 }}</strong> dari <strong>{{ count($session->current_test_data) }}</strong></span>
+                        <span id="progress-text" class="kt-progress-pct">0%</span>
+                    </div>
+                    <div class="progress kt-progress">
+                        <div id="progress-bar" class="progress-bar bg-success"
+                             role="progressbar" style="width: 0%" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
                     </div>
                 </div>
-            </div>
+
+                <div class="kt-stimulus">
+                    <span class="kt-stimulus-label">Hitung Penjumlahan</span>
+                    <div class="kt-stimulus-math" id="question-display">
+                        {{ $session->current_test_data[$session->current_position]['number1'] }} + {{ $session->current_test_data[$session->current_position]['number2'] }}
+                    </div>
+                </div>
+
+                <form id="answer-form" class="kt-form">
+                    @csrf
+                    <div class="kt-input-group">
+                        <label for="answer-input" class="kt-input-label">Jawaban Anda</label>
+                        <input type="number"
+                               inputmode="numeric"
+                               class="form-control kt-answer-input mx-auto"
+                               id="answer-input"
+                               min="2"
+                               max="18"
+                               required
+                               autofocus
+                               placeholder="?">
+                        <small class="kt-input-hint">
+                            Rentang <kbd>2</kbd>&ndash;<kbd>18</kbd> &middot; Tekan <kbd>Enter</kbd> untuk lanjut
+                        </small>
+                    </div>
+
+                    <div class="kt-actions" role="group" aria-label="Aksi pengerjaan soal">
+                        <button type="submit" class="btn btn-primary kt-btn kt-btn--primary" id="submit-btn">
+                            <i class="fas fa-arrow-right" aria-hidden="true"></i> Jawab &amp; Lanjut
+                        </button>
+                        <button type="button" class="btn btn-secondary kt-btn kt-btn--quiet" id="skip-btn">
+                            <i class="fas fa-forward" aria-hidden="true"></i> Lewati
+                        </button>
+                        <button type="button" class="btn btn-success kt-btn kt-btn--done" id="complete-btn">
+                            <i class="fas fa-check-circle" aria-hidden="true"></i> Selesai
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <aside class="kt-aside" aria-label="Aturan pengerjaan tes">
+                <p class="kt-aside-kicker">Panduan Singkat</p>
+                <h2 class="kt-aside-title">Aturan Tes Kraepelin</h2>
+                <ol class="kt-rule-list">
+                    <li>
+                        <span class="kt-rule-num" aria-hidden="true">01</span>
+                        <div>
+                            <strong>15 Detik per Soal</strong>
+                            <span>Setiap butir penjumlahan memiliki batas waktu 15 detik.</span>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="kt-rule-num" aria-hidden="true">02</span>
+                        <div>
+                            <strong>Auto-Skip Otomatis</strong>
+                            <span>Jika waktu soal habis, sistem otomatis berpindah ke soal berikutnya.</span>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="kt-rule-num" aria-hidden="true">03</span>
+                        <div>
+                            <strong>Total Waktu 12 Menit</strong>
+                            <span>Sisa waktu keseluruhan terus berjalan dan disinkronkan ke server.</span>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="kt-rule-num" aria-hidden="true">04</span>
+                        <div>
+                            <strong>Lewati atau Akhiri</strong>
+                            <span>Gunakan <em>Lewati</em> bila ragu, atau <em>Selesai</em> jika ingin mengakhiri sesi.</span>
+                        </div>
+                    </li>
+                </ol>
+            </aside>
         </div>
-    </div>
-</div>
     </main>
 
     <div id="ktTimeoutOverlay" class="kt-timeout-overlay" role="status" aria-live="assertive" style="display: none;">
@@ -119,100 +147,388 @@
 <style>
     body.test-shell .content { padding: 0; }
     body.test-shell .content > .container-fluid { padding: 0; }
-    body.test-shell .content-wrapper { background: var(--dash-surface); }
+    body.test-shell .content-wrapper { background: var(--color-surface); }
 
     .kraepelin-take {
         min-height: 100vh;
-        background: var(--dash-surface);
-        color: var(--dash-ink);
-        font-family: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        background: var(--color-surface);
+        color: var(--color-ink);
+        font-family: var(--font-body);
     }
     .kraepelin-take * { box-sizing: border-box; }
     .kraepelin-take a:focus-visible,
-    .kraepelin-take button:focus-visible { outline: 2px solid var(--dash-accent-strong); outline-offset: 3px; }
+    .kraepelin-take button:focus-visible,
+    .kraepelin-take input:focus-visible {
+        outline: 2px solid var(--color-primary-strong);
+        outline-offset: 2px;
+    }
 
-    .kt-topbar { border-bottom: 1px solid var(--dash-line); background: var(--dash-raised); }
+    /* Topbar */
+    .kt-topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        border-bottom: 1px solid var(--color-border);
+        background: var(--color-card);
+    }
     .kt-topbar-inner {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 16px;
+        gap: 12px 16px;
         flex-wrap: wrap;
-        min-height: 56px;
+        min-height: 58px;
         max-width: var(--shell-max);
         margin: 0 auto;
-        padding: 0 var(--shell-pad);
+        padding: 8px var(--shell-pad);
     }
     .kt-brand {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
         min-height: 44px;
-        color: var(--dash-ink);
+        color: var(--color-ink);
         text-decoration: none;
     }
-    .kt-brand-name { font-size: 14px; font-weight: 600; letter-spacing: .14em; }
-    .kt-brand-sub { color: var(--dash-muted); font-size: 11px; letter-spacing: .02em; }
+    .kt-brand:hover { color: var(--color-ink); text-decoration: none; }
+    .kt-brand-mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        background: var(--color-primary);
+        color: #FFFFFF;
+        display: grid;
+        place-items: center;
+        flex: none;
+    }
+    .kt-brand-text { display: flex; flex-direction: column; justify-content: center; }
+    .kt-brand-name { font-family: var(--font-heading); font-size: 14px; font-weight: 700; letter-spacing: .12em; line-height: 1.2; }
+    .kt-brand-sub { color: var(--color-muted); font-size: 11px; }
     .kt-nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
     .kt-nav-link {
         display: inline-flex;
         align-items: center;
         min-height: 44px;
         padding: 0 12px;
-        border-radius: 6px;
-        color: var(--dash-muted);
-        font-size: 13px;
+        border-radius: var(--radius-control);
+        color: var(--color-muted);
+        font-size: 13.5px;
         font-weight: 600;
         text-decoration: none;
     }
-    .kt-nav-link:hover { background: var(--dash-accent-soft); color: var(--dash-accent-strong); }
+    .kt-nav-link:hover { background: var(--color-primary-soft); color: var(--color-primary-strong); text-decoration: none; }
+    .kt-nav-link--logout:hover { background: var(--color-destructive-soft); color: #991B1B; }
 
-    .kt-main { max-width: var(--shell-max); margin: 0 auto; padding: 20px var(--shell-pad) 32px; }
-    .kt-main .container-fluid { padding: 0; }
-    .kt-main .row { margin-left: 0; margin-right: 0; }
-    .kt-main [class*="col-"] { padding-left: 0; padding-right: 0; }
-
-    .kraepelin-take .card { border: 1px solid var(--dash-line); border-radius: 12px; overflow: hidden; }
-    .kraepelin-take .card-header { border-bottom: none; }
-    .kraepelin-take .card-header.bg-warning { background: var(--dash-accent) !important; }
-    .kraepelin-take .card-header .card-title { font-weight: 600; }
-    .kraepelin-take .card-body { background: var(--dash-raised); }
-    .kraepelin-take .card.bg-light { background: var(--dash-surface) !important; border-color: var(--dash-line); }
-    .kraepelin-take #question-display { color: var(--dash-accent-strong) !important; font-family: 'Source Sans 3', system-ui, sans-serif; }
-    .kraepelin-take .text-primary { color: var(--dash-accent-strong) !important; }
-    .kraepelin-take .text-muted { color: var(--dash-muted) !important; }
-    .kraepelin-take .progress { background: var(--dash-line); border-radius: 99px; }
-    .kraepelin-take .progress-bar.bg-success { background: var(--dash-accent) !important; }
-    .kraepelin-take .btn-primary { background: var(--dash-accent); border-color: var(--dash-accent); }
-    .kraepelin-take .btn-primary:hover { background: var(--dash-accent-hover); border-color: var(--dash-accent-hover); }
-    .kraepelin-take .btn-success { background: var(--dash-accent-strong); border-color: var(--dash-accent-strong); }
-    .kraepelin-take .btn-success:hover { background: var(--dash-accent); border-color: var(--dash-accent); }
-    .kraepelin-take .btn-secondary { background: var(--dash-muted); border-color: var(--dash-muted); }
-    .kraepelin-take .alert-info { background: var(--dash-accent-soft); border-color: var(--dash-accent-line); color: var(--dash-accent-strong); }
-    .kraepelin-take .badge-info { background: var(--dash-accent); }
-    .kraepelin-take #answer-input { border-color: var(--dash-accent-line); }
-    .kraepelin-take #answer-input:focus {
-        border-color: var(--dash-accent);
-        box-shadow: 0 0 0 0.2rem rgba(31, 111, 107, .2);
-        transform: scale(1.05);
-        transition: all 0.2s ease;
+    /* Layout */
+    .kt-main { max-width: var(--shell-max); margin: 0 auto; padding: 24px var(--shell-pad) 40px; }
+    .kt-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 310px;
+        gap: 18px;
+        align-items: start;
     }
-    .kraepelin-take #answer-input:focus-visible { outline: 2px solid var(--dash-accent-strong); outline-offset: 3px; }
 
-    .progress-bar {
-        transition: width 0.3s ease;
+    /* Focus Card */
+    .kt-card {
+        background: var(--color-card);
+        border: 1px solid var(--color-border);
+        border-top: 3px solid var(--color-primary);
+        border-radius: var(--radius-card);
+        padding: 20px 22px 24px;
+        box-shadow: 0 8px 24px rgba(36, 33, 30, 0.05);
     }
-    #question-display {
-        text-shadow: 2px 2px 4px rgba(0,0,0,0.06);
+    .kt-card-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--color-border);
+    }
+    .kt-kicker {
+        margin: 0 0 3px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--color-primary-strong);
+    }
+    .kt-title {
+        margin: 0;
+        font-family: var(--font-heading);
+        font-size: 21px;
+        font-weight: 700;
+        color: var(--color-ink);
+    }
+    .kt-timers {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .kt-timer-box {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 11px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-control);
+        background: var(--color-surface);
+    }
+    .kt-timer-box--total {
+        border-color: #FECACA;
+        background: var(--color-destructive-soft);
+    }
+    .kt-timer-label {
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--color-muted);
+    }
+    .kt-timer-box--total .kt-timer-label { color: #991B1B; }
+    .kt-timer-val {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 17px;
+        font-weight: 700;
+        color: var(--color-destructive);
+        line-height: 1;
     }
     #question-timer {
-        font-size: 1.1em;
-        padding: 8px 12px;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 15px;
+        font-weight: 700;
+        padding: 5px 10px;
+        border-radius: 6px;
+        margin-left: 0 !important;
+        min-width: 38px;
+        text-align: center;
     }
-    .btn-group .btn {
-        margin: 0 2px;
+    #question-timer.badge-info { background: var(--color-primary); color: #FFFFFF; }
+    #question-timer.badge-warning { background: var(--color-warning); color: #FFFFFF; }
+    #question-timer.badge-danger { background: var(--color-destructive); color: #FFFFFF; }
+
+    /* Progress */
+    .kt-progress-wrap { margin-top: 16px; }
+    .kt-progress-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12.5px;
+        color: var(--color-muted);
+        margin-bottom: 7px;
+    }
+    .kt-progress-meta strong,
+    .kt-progress-pct {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        color: var(--color-ink);
+        font-weight: 700;
+    }
+    .kt-progress {
+        height: 8px;
+        background: var(--color-border);
+        border-radius: var(--radius-pill);
+        overflow: hidden;
+    }
+    .kt-progress .progress-bar.bg-success {
+        background: var(--color-primary) !important;
+        transition: width 0.25s ease;
     }
 
+    /* Stimulus */
+    .kt-stimulus {
+        margin-top: 18px;
+        padding: 28px 18px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-card);
+        background: var(--color-surface);
+        text-align: center;
+    }
+    .kt-stimulus-label {
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--color-muted);
+        margin-bottom: 8px;
+    }
+    .kt-stimulus-math {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: clamp(38px, 6vw, 54px);
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--color-primary-strong);
+        line-height: 1.1;
+    }
+
+    /* Form & Actions */
+    .kt-form { margin-top: 20px; text-align: center; }
+    .kt-input-group { margin-bottom: 18px; }
+    .kt-input-label {
+        display: block;
+        font-family: var(--font-heading);
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--color-ink);
+        margin-bottom: 8px;
+    }
+    .kt-answer-input {
+        width: 190px;
+        height: 68px;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 30px;
+        font-weight: 700;
+        text-align: center;
+        border: 1.5px solid var(--color-primary-line);
+        border-radius: var(--radius-card);
+        background: var(--color-card);
+        color: var(--color-ink);
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .kt-answer-input:focus {
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 3px rgba(31, 111, 107, 0.18);
+        outline: none;
+    }
+    .kt-input-hint {
+        display: block;
+        margin-top: 8px;
+        font-size: 12.5px;
+        color: var(--color-muted);
+    }
+    .kt-input-hint kbd {
+        background: var(--color-surface);
+        color: var(--color-ink);
+        border: 1px solid var(--color-border);
+        border-radius: 4px;
+        padding: 1px 6px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+    }
+
+    .kt-actions {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .kt-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 46px;
+        padding: 0 20px;
+        border-radius: var(--radius-control);
+        font-size: 14px;
+        font-weight: 600;
+    }
+    .kt-btn--primary {
+        background: var(--color-primary) !important;
+        border-color: var(--color-primary) !important;
+        color: #FFFFFF !important;
+    }
+    .kt-btn--primary:hover {
+        background: var(--color-primary-hover) !important;
+        border-color: var(--color-primary-hover) !important;
+    }
+    .kt-btn--quiet {
+        background: var(--color-card) !important;
+        border: 1px solid var(--color-border) !important;
+        color: var(--color-ink) !important;
+    }
+    .kt-btn--quiet:hover {
+        background: var(--color-surface) !important;
+        border-color: var(--color-muted) !important;
+    }
+    .kt-btn--done {
+        background: var(--color-primary-soft) !important;
+        border: 1px solid var(--color-primary-line) !important;
+        color: var(--color-primary-strong) !important;
+    }
+    .kt-btn--done:hover {
+        background: var(--color-primary-strong) !important;
+        border-color: var(--color-primary-strong) !important;
+        color: #FFFFFF !important;
+    }
+
+    /* Aside Panel */
+    .kt-aside {
+        background: var(--color-card);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-card);
+        padding: 18px;
+    }
+    .kt-aside-kicker {
+        margin: 0 0 3px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--color-primary-strong);
+    }
+    .kt-aside-title {
+        margin: 0 0 14px;
+        font-family: var(--font-heading);
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--color-ink);
+    }
+    .kt-rule-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 10px;
+    }
+    .kt-rule-list li {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr);
+        gap: 10px;
+        align-items: start;
+        padding: 10px 11px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-control);
+        background: var(--color-surface);
+    }
+    .kt-rule-num {
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        background: var(--color-primary-soft);
+        border: 1px solid var(--color-primary-line);
+        color: var(--color-primary-strong);
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 11px;
+        font-weight: 700;
+        display: grid;
+        place-items: center;
+    }
+    .kt-rule-list strong {
+        display: block;
+        font-family: var(--font-heading);
+        font-size: 13px;
+        color: var(--color-ink);
+        line-height: 1.25;
+    }
+    .kt-rule-list div > span {
+        display: block;
+        margin-top: 2px;
+        font-size: 12.5px;
+        color: var(--color-muted);
+        line-height: 1.4;
+    }
+
+    /* Timeout Overlay */
     .kt-timeout-overlay {
         position: fixed;
         inset: 0;
@@ -228,10 +544,10 @@
         width: 100%;
         max-width: 400px;
         padding: 24px 22px;
-        border: 1px solid var(--dash-accent-line);
-        border-top: 3px solid var(--dash-accent);
-        border-radius: 12px;
-        background: var(--dash-raised);
+        border: 1px solid var(--color-primary-line);
+        border-top: 3px solid var(--color-primary);
+        border-radius: var(--radius-card);
+        background: var(--color-card);
         text-align: center;
         box-shadow: 0 12px 28px rgba(36, 33, 30, 0.16);
     }
@@ -239,23 +555,26 @@
         width: 34px;
         height: 34px;
         margin: 0 auto 14px;
-        border: 3px solid var(--dash-accent-soft);
-        border-top-color: var(--dash-accent);
+        border: 3px solid var(--color-primary-soft);
+        border-top-color: var(--color-primary);
         border-radius: 50%;
         animation: kt-spin 0.8s linear infinite;
     }
-    .kt-timeout-title { margin: 0; font-size: 17px; font-weight: 600; color: var(--dash-ink); }
-    .kt-timeout-copy { margin: 6px 0 0; font-size: 13px; color: var(--dash-muted); line-height: 1.45; }
+    .kt-timeout-title { margin: 0; font-family: var(--font-heading); font-size: 17px; font-weight: 600; color: var(--color-ink); }
+    .kt-timeout-copy { margin: 6px 0 0; font-size: 13px; color: var(--color-muted); line-height: 1.45; }
     @keyframes kt-spin { to { transform: rotate(360deg); } }
 
+    @media (max-width: 900px) {
+        .kt-layout { grid-template-columns: 1fr; }
+    }
     @media (max-width: 600px) {
-        .kt-topbar-inner { gap: 8px; min-height: 0; }
-        .kt-brand { display: inline-flex; align-items: center; }
-        .kt-nav { width: 100%; gap: 0; }
-        .kt-nav-link { padding: 0 10px; }
+        .kt-topbar-inner { gap: 6px; padding-top: 6px; padding-bottom: 6px; }
+        .kt-nav { width: 100%; gap: 2px; }
+        .kt-nav-link { padding: 0 10px; font-size: 13px; }
         .kt-main { padding-top: 16px; }
-        .kraepelin-take .btn-group { display: flex; flex-wrap: wrap; width: 100%; }
-        .kraepelin-take .btn-group .btn { flex: 1 1 auto; margin: 4px 0; }
+        .kt-card { padding: 16px 14px 20px; }
+        .kt-actions { flex-direction: column; }
+        .kt-actions .kt-btn { width: 100%; }
     }
 </style>
 @endpush

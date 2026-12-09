@@ -1,28 +1,40 @@
 @extends('layouts.app')
 
+@section('title', 'Verifikasi Email')
+@section('test_shell', '1')
+
+@push('styles')
+    @include('auth.partials.auth-styles')
+@endpush
+
 @section('content')
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">{{ __('Verify Your Email Address') }}</div>
+<div class="auth-shell">
+    @include('auth.partials.topbar', ['mode' => 'verify'])
 
-                <div class="card-body">
-                    @if (session('resent'))
-                        <div class="alert alert-success" role="alert">
-                            {{ __('A fresh verification link has been sent to your email address.') }}
-                        </div>
-                    @endif
+    <main class="auth-main">
+        <div class="auth-card" style="max-width: 500px;">
+            <p class="auth-kicker">Aktivasi Akun</p>
+            <h1 class="auth-title">Verifikasi Alamat Email</h1>
+            <p class="auth-subtitle">Periksa kotak masuk email Anda untuk membuka tautan verifikasi akun sebelum melanjutkan.</p>
 
-                    {{ __('Before proceeding, please check your email for a verification link.') }}
-                    {{ __('If you did not receive the email') }},
-                    <form class="d-inline" method="POST" action="{{ route('verification.resend') }}">
-                        @csrf
-                        <button type="submit" class="btn btn-link p-0 m-0 align-baseline">{{ __('click here to request another') }}</button>.
-                    </form>
-                </div>
-            </div>
+            @if (session('resent'))
+                <x-ui.alert-summary type="info" class="mb-3">
+                    Tautan verifikasi baru telah dikirim ke alamat email Anda.
+                </x-ui.alert-summary>
+            @endif
+
+            <p style="font-size: 14px; color: var(--color-muted); line-height: 1.55; margin-bottom: 18px;">
+                Jika Anda belum menerima email verifikasi dalam beberapa menit, periksa folder spam atau klik tombol di bawah untuk mengirim ulang tautan.
+            </p>
+
+            <form method="POST" action="{{ route('verification.resend') }}">
+                @csrf
+                <button type="submit" class="auth-submit">
+                    <i class="fas fa-envelope" aria-hidden="true"></i>
+                    <span>Kirim Ulang Tautan Verifikasi</span>
+                </button>
+            </form>
         </div>
-    </div>
+    </main>
 </div>
 @endsection

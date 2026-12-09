@@ -1,47 +1,65 @@
 @extends('layouts.app')
 
+@section('title', 'Lupa Kata Sandi')
+@section('test_shell', '1')
+
+@push('styles')
+    @include('auth.partials.auth-styles')
+@endpush
+
 @section('content')
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">{{ __('Reset Password') }}</div>
+<div class="auth-shell">
+    @include('auth.partials.topbar', ['mode' => 'email'])
 
-                <div class="card-body">
-                    @if (session('status'))
-                        <div class="alert alert-success" role="alert">
-                            {{ session('status') }}
-                        </div>
-                    @endif
+    <main class="auth-main">
+        <div class="auth-card" style="max-width: 460px;">
+            <p class="auth-kicker">Pemulihan Akun</p>
+            <h1 class="auth-title">Reset Kata Sandi</h1>
+            <p class="auth-subtitle">Masukkan alamat email akun Anda untuk menerima tautan pengaturan ulang kata sandi.</p>
 
-                    <form method="POST" action="{{ route('password.email') }}">
-                        @csrf
+            @if (session('status'))
+                <x-ui.alert-summary type="info" class="mb-3">
+                    {{ session('status') }}
+                </x-ui.alert-summary>
+            @endif
 
-                        <div class="row mb-3">
-                            <label for="email" class="col-md-4 col-form-label text-md-end">{{ __('Email Address') }}</label>
+            @if ($errors->any())
+                <x-ui.alert-summary id="auth-error-summary" type="danger" title="Periksa alamat email Anda" :items="['email' => $errors->first('email')]" class="mb-3" />
+            @endif
 
-                            <div class="col-md-6">
-                                <input id="email" type="email" class="form-control @error('email') is-invalid @enderror" name="email" value="{{ old('email') }}" required autocomplete="email" autofocus>
+            <form method="POST" action="{{ route('password.email') }}">
+                @csrf
 
-                                @error('email')
-                                    <span class="invalid-feedback" role="alert">
-                                        <strong>{{ $message }}</strong>
-                                    </span>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <div class="row mb-0">
-                            <div class="col-md-6 offset-md-4">
-                                <button type="submit" class="btn btn-primary">
-                                    {{ __('Send Password Reset Link') }}
-                                </button>
-                            </div>
-                        </div>
-                    </form>
+                <div class="auth-field">
+                    <label for="email" class="auth-label">Alamat Email</label>
+                    <input id="email" type="email"
+                           class="auth-input @error('email') is-invalid @enderror"
+                           name="email" value="{{ old('email') }}"
+                           placeholder="nama@perusahaan.com"
+                           @error('email') aria-invalid="true" aria-describedby="email-error" @enderror
+                           required autocomplete="email" autofocus>
+                    @error('email')
+                        <span id="email-error" class="auth-error" role="alert">{{ $message }}</span>
+                    @enderror
                 </div>
-            </div>
+
+                <button type="submit" class="auth-submit">
+                    <i class="fas fa-paper-plane" aria-hidden="true"></i>
+                    <span>Kirim Tautan Reset</span>
+                </button>
+            </form>
+
+            @if (Route::has('login'))
+                <div class="auth-foot">
+                    Ingat kata sandi Anda?
+                    <a class="auth-link ml-1" href="{{ route('login') }}">Kembali ke halaman masuk</a>
+                </div>
+            @endif
         </div>
-    </div>
+    </main>
 </div>
 @endsection
+
+@push('scripts')
+    @include('auth.partials.scripts')
+@endpush

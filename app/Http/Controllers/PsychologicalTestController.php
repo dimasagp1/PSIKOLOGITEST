@@ -137,6 +137,11 @@ abstract class PsychologicalTestController extends Controller
             return redirect()->route('test.' . $this->testType() . '.result', $assignment);
         }
 
+        if ($blocking = $assignment->blockingPreviousAssignment()) {
+            return redirect()->route('test.index')
+                ->with('error', "Kerjakan {$blocking->label()} (Urutan {$blocking->urutan}) terlebih dahulu sebelum memulai {$assignment->label()}.");
+        }
+
         if ($this->hasOtherActiveTest($assignment)) {
             return redirect()->route('test.index')->with('error', 'Anda masih memiliki tes lain yang belum selesai.');
         }

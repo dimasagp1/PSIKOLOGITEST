@@ -41,9 +41,11 @@
     }
     .dash-type-tile-val {
         margin: 4px 0 2px;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
         font-size: 24px;
-        font-weight: 600;
-        color: var(--dash-accent-strong);
+        font-weight: 700;
+        color: var(--color-primary-strong);
         line-height: 1.15;
     }
     .dash-type-tile-sub {
@@ -147,7 +149,7 @@
 
     <div class="row mb-3">
         <div class="col-lg-8 mb-3 mb-lg-0">
-            <div class="card h-100">
+            <div class="card admin-card-accent h-100">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h3 class="card-title mb-0" style="font-size: 15px; font-weight: 600;">Ringkasan per Jenis Tes</h3>
                     <span class="small text-muted">Klik kartu untuk filter hasil</span>
@@ -167,7 +169,7 @@
         </div>
 
         <div class="col-lg-4">
-            <div class="card h-100">
+            <div class="card admin-card-accent h-100">
                 <div class="card-header">
                     <h3 class="card-title mb-0" style="font-size: 15px; font-weight: 600;">
                         {{ $isAdmin ? 'Aksi Cepat Admin' : 'Aksi Cepat HR' }}
@@ -203,7 +205,7 @@
         </div>
     </div>
 
-    <div class="card">
+    <div class="card admin-card-accent">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap" style="gap: 10px;">
             <div class="d-flex align-items-center flex-wrap" style="gap: 12px;">
                 <h3 class="card-title mb-0" style="font-size: 15px; font-weight: 600;">Aktivitas Tes Terbaru</h3>

@@ -6,328 +6,165 @@
 @section('test_list_shell', '1')
 
 @push('styles')
-<style>
-    .test-list-shell {
-        background: var(--dash-surface);
-        color: var(--dash-ink);
-    }
-    .test-list-shell,
-    .test-list-shell button,
-    .test-list-shell input { font-family: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    @include('test.partials.participant-shell-styles')
+    <style>
+        /* Strip Persiapan Sebelum Memulai */
+        .test-prep-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+        }
+        .test-prep-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 12px 14px;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-control);
+            background: var(--color-card);
+        }
+        .test-prep-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            background: var(--color-primary-soft);
+            border: 1px solid var(--color-primary-line);
+            color: var(--color-primary-strong);
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .test-prep-title { margin: 0; font-family: var(--font-heading); font-size: 13px; font-weight: 600; color: var(--color-ink); line-height: 1.25; }
+        .test-prep-desc { margin: 2px 0 0; font-size: 12px; color: var(--color-muted); line-height: 1.4; }
 
-    .test-list-shell .main-header,
-    .test-list-shell .main-sidebar { display: none !important; }
-    .test-list-shell .wrapper { height: auto; overflow: visible; }
-    .test-list-shell .content-wrapper { margin: 0 !important; height: auto; overflow: visible; }
-    .test-list-shell .content { padding: 0; }
-    body.test-list-shell .content > .container-fluid { padding: 0; }
+        /* Grid Katalog Tes */
+        .test-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+        .test-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 16px 18px;
+            border: 1px solid var(--color-border);
+            border-top: 3px solid var(--color-border);
+            border-radius: var(--radius-card);
+            background: var(--color-card);
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .test-card--in_progress {
+            border-color: var(--color-primary-line);
+            border-top-color: var(--color-primary);
+            background: linear-gradient(180deg, #F5FAF9 0%, var(--color-card) 72px);
+            box-shadow: 0 6px 20px rgba(31, 111, 107, 0.08);
+        }
+        .test-card--ready {
+            border-top-color: var(--color-primary);
+        }
+        .test-card--ready:hover {
+            border-color: var(--color-primary-line);
+            box-shadow: 0 4px 16px rgba(36, 33, 30, 0.05);
+        }
+        .test-card--completed {
+            background: #FCFCFA;
+            border-top-color: var(--color-success);
+        }
 
-    .test-list-shell a:focus-visible,
-    .test-list-shell button:focus-visible { outline: 2px solid var(--dash-accent-strong); outline-offset: 3px; }
+        .test-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .test-order-tag {
+            color: var(--color-muted);
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
 
-    .shell-topbar { border-bottom: 1px solid var(--dash-line); background: var(--dash-raised); }
-    .shell-topbar-inner {
-        max-width: var(--shell-max);
-        margin: 0 auto;
-        padding: 0 var(--shell-pad);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        min-height: 56px;
-        flex-wrap: wrap;
-    }
-    .shell-brand {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        min-height: 44px;
-        color: var(--dash-ink);
-        text-decoration: none;
-    }
-    .shell-brand-name { font-size: 14px; font-weight: 600; letter-spacing: 0.14em; }
-    .shell-brand-sub { color: var(--dash-muted); font-size: 11px; letter-spacing: 0.02em; }
-    .shell-nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-    .shell-nav-link {
-        display: inline-flex;
-        align-items: center;
-        min-height: 44px;
-        padding: 0 12px;
-        border-radius: 6px;
-        color: var(--dash-muted);
-        font-size: 13px;
-        font-weight: 600;
-        text-decoration: none;
-    }
-    .shell-nav-link:hover { background: var(--dash-accent-soft); color: var(--dash-accent-strong); }
-    .shell-nav-link.is-active { color: var(--dash-accent-strong); background: var(--dash-accent-soft); }
+        .test-card-body { margin-top: 12px; }
+        .test-card-title { margin: 0; font-family: var(--font-heading); font-size: 17px; font-weight: 700; color: var(--color-ink); line-height: 1.25; }
+        .test-card-desc { margin: 6px 0 0; color: var(--color-muted); font-size: 13.5px; line-height: 1.45; }
 
-    .test-main { max-width: var(--shell-max); margin: 0 auto; padding: 20px var(--shell-pad) 36px; }
-    .test-header {
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 12px 24px;
-        flex-wrap: wrap;
-    }
-    .test-kicker {
-        margin: 0 0 4px;
-        color: var(--dash-muted);
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-    }
-    .test-main h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.15; }
-    .test-subtitle { margin: 4px 0 0; color: var(--dash-muted); font-size: 13px; }
-    .test-header-meta {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 6px 12px;
-        border: 1px solid var(--dash-line);
-        border-radius: 999px;
-        background: var(--dash-raised);
-        color: var(--dash-muted);
-        font-size: 12px;
-        font-weight: 600;
-    }
-    .test-header-meta strong { color: var(--dash-ink); font-weight: 600; }
+        .test-specs {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 14px;
+            padding: 10px 12px;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-control);
+            background: var(--color-surface);
+        }
+        .test-spec-item { min-width: 0; }
+        .test-spec-label {
+            display: block;
+            color: var(--color-muted);
+            font-size: 11px;
+            line-height: 1.2;
+        }
+        .test-spec-value {
+            display: block;
+            margin-top: 2px;
+            color: var(--color-ink);
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 13px;
+            font-weight: 600;
+        }
 
-    .test-notice {
-        margin-top: 14px;
-        padding: 10px 14px;
-        border: 1px solid var(--dash-line);
-        border-left: 3px solid var(--dash-accent);
-        border-radius: 0 8px 8px 0;
-        background: var(--dash-raised);
-        font-size: 13px;
-    }
-    .test-notice + .test-notice { margin-top: 8px; }
+        .test-card-footer {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid var(--color-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .test-card-footer form { width: 100%; margin: 0; }
+        .test-card-footer .p-btn { width: 100%; }
 
-    .test-section { margin-top: 20px; }
-    .test-section-label {
-        display: flex;
-        align-items: baseline;
-        gap: 8px;
-        margin: 0 0 10px;
-        color: var(--dash-muted);
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-    }
-    .test-count {
-        padding: 1px 7px;
-        border-radius: 999px;
-        background: var(--dash-accent-soft);
-        color: var(--dash-accent-strong);
-        font-size: 11px;
-        letter-spacing: 0;
-    }
+        .test-done-note { color: var(--color-muted); font-size: 12.5px; }
+        .test-done-link {
+            color: var(--color-primary-strong);
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .test-done-link:hover { text-decoration: underline; }
 
-    /* Strip Persiapan Sebelum Memulai */
-    .test-prep-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 10px;
-    }
-    .test-prep-item {
-        display: flex;
-        align-items: flex-start;
-        gap: 10px;
-        padding: 12px 14px;
-        border: 1px solid var(--dash-line);
-        border-radius: 8px;
-        background: var(--dash-raised);
-    }
-    .test-prep-num {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex: none;
-        width: 22px;
-        height: 22px;
-        border-radius: 50%;
-        background: var(--dash-accent-soft);
-        color: var(--dash-accent-strong);
-        font-size: 11px;
-        font-weight: 600;
-    }
-    .test-prep-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--dash-ink); line-height: 1.25; }
-    .test-prep-desc { margin: 2px 0 0; font-size: 12px; color: var(--dash-muted); line-height: 1.4; }
+        .test-empty-card {
+            padding: 24px 20px;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-card);
+            background: var(--color-card);
+        }
+        .test-empty-title { margin: 0; font-family: var(--font-heading); font-size: 16px; font-weight: 600; color: var(--color-ink); }
+        .test-empty-copy { margin: 6px 0 0; color: var(--color-muted); font-size: 13.5px; line-height: 1.5; max-width: 560px; }
+        .test-empty-actions { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
 
-    /* Grid Katalog Tes */
-    .test-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 16px;
-    }
-    .test-card {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        padding: 16px 18px;
-        border: 1px solid var(--dash-line);
-        border-top: 3px solid var(--dash-line);
-        border-radius: 10px;
-        background: var(--dash-raised);
-    }
-    .test-card--in_progress {
-        border-color: var(--dash-accent-line);
-        border-top-color: var(--dash-accent);
-        background: linear-gradient(180deg, #F5FAF9 0%, var(--dash-raised) 72px);
-    }
-    .test-card--ready { border-top-color: var(--dash-accent-line); }
-    .test-card--completed { background: #FCFCFA; border-top-color: var(--dash-line); }
-
-    .test-card-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        flex-wrap: wrap;
-    }
-    .test-order-tag {
-        color: var(--dash-muted);
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-    }
-    .test-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 3px 9px;
-        border: 1px solid var(--dash-line);
-        border-radius: 999px;
-        background: var(--dash-surface);
-        color: var(--dash-muted);
-        font-size: 11px;
-        font-weight: 600;
-    }
-    .test-badge--in_progress { background: var(--dash-accent); border-color: var(--dash-accent); color: #FFFFFF; }
-    .test-badge--ready { background: var(--dash-accent-soft); border-color: var(--dash-accent-line); color: var(--dash-accent-strong); }
-    .test-badge--completed { background: var(--dash-raised); border-color: var(--dash-accent-line); color: var(--dash-accent-strong); }
-    .test-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dash-muted); flex: none; }
-    .test-badge--in_progress .test-dot { background: #FFFFFF; }
-    .test-badge--ready .test-dot { background: var(--dash-accent); }
-    .test-badge--completed .test-dot { background: var(--dash-accent); }
-
-    .test-card-body { margin-top: 12px; }
-    .test-card-title { margin: 0; font-size: 17px; font-weight: 600; color: var(--dash-ink); line-height: 1.25; }
-    .test-card-desc { margin: 6px 0 0; color: var(--dash-muted); font-size: 13px; line-height: 1.45; }
-
-    .test-specs {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-        margin-top: 14px;
-        padding: 10px 12px;
-        border: 1px solid var(--dash-line);
-        border-radius: 8px;
-        background: var(--dash-surface);
-    }
-    .test-spec-item { min-width: 0; }
-    .test-spec-label {
-        display: block;
-        color: var(--dash-muted);
-        font-size: 11px;
-        line-height: 1.2;
-    }
-    .test-spec-value {
-        display: block;
-        margin-top: 2px;
-        color: var(--dash-ink);
-        font-size: 13px;
-        font-weight: 600;
-    }
-
-    .test-card-footer {
-        margin-top: 14px;
-        padding-top: 12px;
-        border-top: 1px solid var(--dash-line);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-    }
-    .test-card-footer form { width: 100%; margin: 0; }
-
-    .test-action {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        min-height: 44px;
-        padding: 0 14px;
-        border: 1px solid var(--dash-accent-line);
-        border-radius: 6px;
-        background: var(--dash-raised);
-        color: var(--dash-accent-strong);
-        font: 600 13px 'Source Sans 3', system-ui, sans-serif;
-        text-decoration: none;
-        white-space: nowrap;
-        cursor: pointer;
-    }
-    .test-action:hover { background: var(--dash-accent-soft); border-color: var(--dash-accent); }
-    .test-action--solid { background: var(--dash-accent); border-color: var(--dash-accent); color: #FFFFFF; }
-    .test-action--solid:hover { background: var(--dash-accent-hover); border-color: var(--dash-accent-hover); color: #FFFFFF; }
-    .test-action--quiet {
-        width: auto;
-        border-color: var(--dash-line);
-        color: var(--dash-muted);
-        background: var(--dash-surface);
-        font-size: 12px;
-    }
-    .test-action--quiet:hover { background: var(--dash-raised); color: var(--dash-ink); border-color: var(--dash-muted); }
-    .test-action:disabled { background: var(--dash-surface); border-color: var(--dash-line); color: var(--dash-muted); cursor: default; }
-
-    .test-done-note { color: var(--dash-muted); font-size: 12px; }
-    .test-done-link {
-        color: var(--dash-accent-strong);
-        font-size: 12px;
-        font-weight: 600;
-        text-decoration: none;
-        white-space: nowrap;
-    }
-    .test-done-link:hover { text-decoration: underline; }
-
-    .test-empty-card {
-        padding: 24px 20px;
-        border: 1px solid var(--dash-line);
-        border-radius: 10px;
-        background: var(--dash-raised);
-    }
-    .test-empty-title { margin: 0; font-size: 16px; font-weight: 600; color: var(--dash-ink); }
-    .test-empty-copy { margin: 6px 0 0; color: var(--dash-muted); font-size: 13px; line-height: 1.5; max-width: 560px; }
-    .test-empty-actions { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
-
-    .test-footer {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin-top: 24px;
-        padding-top: 14px;
-        border-top: 1px solid var(--dash-line);
-    }
-
-    @media (max-width: 820px) {
-        .test-prep-grid { grid-template-columns: 1fr; }
-        .test-grid { grid-template-columns: 1fr; }
-    }
-
-    @media (max-width: 600px) {
-        .shell-topbar-inner { gap: 8px; min-height: 0; }
-        .shell-brand { display: inline-flex; align-items: center; }
-        .shell-nav { width: 100%; gap: 0; }
-        .shell-nav-link { padding: 0 10px; }
-        .test-main { padding-top: 16px; }
-        .test-card { padding: 14px; }
-        .test-footer .test-action { width: 100%; }
-    }
-</style>
+        @media (max-width: 820px) {
+            .test-prep-grid { grid-template-columns: 1fr; }
+            .test-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 600px) {
+            .test-card { padding: 15px 14px; }
+        }
+    </style>
 @endpush
 
 @section('content')
@@ -352,77 +189,70 @@
     $positions = $assignments->values()->mapWithKeys(fn ($assignment, $index) => [$assignment->id => $index + 1]);
 @endphp
 
-<div class="test-list-shell">
-    <header class="shell-topbar">
-        <div class="shell-topbar-inner">
-            <a href="{{ route('home') }}" class="shell-brand">
-                <span class="shell-brand-name">PSIKOLOGITEST</span>
-                <span class="shell-brand-sub">Penilaian Psikologi</span>
-            </a>
-            <nav class="shell-nav" aria-label="Navigasi peserta">
-                <a href="{{ route('home') }}" class="shell-nav-link">Dashboard</a>
-                <a href="{{ route('test.index') }}" class="shell-nav-link is-active">Daftar Tes</a>
-                <a href="{{ route('test.status') }}" class="shell-nav-link">Status Tes</a>
-                <a href="{{ route('logout') }}" class="shell-nav-link" onclick="event.preventDefault(); document.getElementById('logout-test-list-form').submit();">Keluar</a>
-                <form id="logout-test-list-form" action="{{ route('logout') }}" method="POST" class="d-none">@csrf</form>
-            </nav>
-        </div>
-    </header>
+<div class="p-shell">
+    @include('test.partials.participant-topbar', ['logoutFormId' => 'logout-test-list-form'])
 
-    <main class="test-main">
-        <div class="test-header">
+    <main class="p-main">
+        <div class="p-head">
             <div>
-                <p class="test-kicker">Katalog Penugasan</p>
+                <p class="p-kicker">Katalog Penugasan</p>
                 <h1>Daftar Tes</h1>
-                <p class="test-subtitle">Kenali detail tiap tes sebelum memulai dan kerjakan sesuai urutan penugasan.</p>
+                <p class="p-subtitle">Kenali detail tiap modul sebelum memulai dan kerjakan sesuai urutan penugasan.</p>
             </div>
             @if($totalCount > 0)
-                <div class="test-header-meta">
-                    <span>Total <strong>{{ $totalCount }} tes</strong></span>
+                <div class="p-head-pill">
+                    <span>Total</span>
+                    <strong>{{ $totalCount }} tes</strong>
                     <span aria-hidden="true">&middot;</span>
-                    <span><strong>{{ $pendingCount }}</strong> belum selesai</span>
+                    <strong>{{ $pendingCount }} belum selesai</strong>
                 </div>
             @endif
         </div>
 
         @if (session('error'))
-            <div class="test-notice" role="alert">Perhatian: {{ session('error') }}</div>
+            <div class="mt-3">
+                <x-ui.alert-summary type="danger" title="Perhatian">{{ session('error') }}</x-ui.alert-summary>
+            </div>
         @endif
         @if ($active)
-            <div class="test-notice">Sesi <strong>{{ $active->label() }}</strong> masih berlangsung. Lanjutkan dan selesaikan tes ini terlebih dahulu sebelum membuka tes lainnya.</div>
+            <div class="mt-3">
+                <x-ui.alert-summary type="info">
+                    Sesi <strong>{{ $active->label() }}</strong> masih berlangsung. Lanjutkan dan selesaikan tes ini terlebih dahulu sebelum membuka modul lainnya.
+                </x-ui.alert-summary>
+            </div>
         @endif
 
         @if($assignments->isEmpty())
-            <section class="test-section" aria-labelledby="test-empty-title">
-                <h2 class="test-section-label" id="test-empty-title">Penugasan</h2>
+            <section class="p-section" aria-labelledby="test-empty-title">
+                <h2 class="p-section-label" id="test-empty-title">Penugasan</h2>
                 <div class="test-empty-card">
                     <p class="test-empty-title">Belum ada tes yang ditugaskan</p>
-                    <p class="test-empty-copy">Daftar tes akan muncul di sini setelah HR atau admin menugaskan tes untuk akun Anda. Silakan hubungi HR/admin apabila Anda memerlukan penugasan tes.</p>
+                    <p class="test-empty-copy">Daftar tes akan muncul di sini setelah HR atau admin menugaskan tes untuk akun Anda.</p>
                     <div class="test-empty-actions">
-                        <a href="{{ route('home') }}" class="test-action test-action--quiet">Kembali ke Dashboard</a>
+                        <a href="{{ route('home') }}" class="p-btn p-btn--quiet">Kembali ke Dashboard</a>
                     </div>
                 </div>
             </section>
         @else
-            <section class="test-section" aria-labelledby="test-prep-title">
-                <h2 class="test-section-label" id="test-prep-title">Sebelum Memulai</h2>
+            <section class="p-section" aria-labelledby="test-prep-title">
+                <h2 class="p-section-label" id="test-prep-title">Sebelum Memulai</h2>
                 <div class="test-prep-grid">
                     <div class="test-prep-item">
-                        <span class="test-prep-num" aria-hidden="true">1</span>
+                        <span class="test-prep-num" aria-hidden="true">01</span>
                         <div>
-                            <p class="test-prep-title">Kerjakan satu per satu</p>
-                            <p class="test-prep-desc">Satu sesi tes aktif harus diselesaikan sebelum memulai tes berikutnya.</p>
+                            <p class="test-prep-title">Kerjakan berurutan</p>
+                            <p class="test-prep-desc">Ikuti urutan penugasan; satu sesi aktif harus diselesaikan terlebih dahulu.</p>
                         </div>
                     </div>
                     <div class="test-prep-item">
-                        <span class="test-prep-num" aria-hidden="true">2</span>
+                        <span class="test-prep-num" aria-hidden="true">02</span>
                         <div>
                             <p class="test-prep-title">Perhatikan durasi tes</p>
-                            <p class="test-prep-desc">Waktu berjalan otomatis setelah Anda menekan tombol mulai.</p>
+                            <p class="test-prep-desc">Timer berjalan otomatis di server setelah Anda menekan tombol mulai.</p>
                         </div>
                     </div>
                     <div class="test-prep-item">
-                        <span class="test-prep-num" aria-hidden="true">3</span>
+                        <span class="test-prep-num" aria-hidden="true">03</span>
                         <div>
                             <p class="test-prep-title">Pastikan kondisi kondusif</p>
                             <p class="test-prep-desc">Siapkan koneksi internet yang stabil dan lingkungan yang tenang.</p>
@@ -431,9 +261,9 @@
                 </div>
             </section>
 
-            <section class="test-section" aria-labelledby="test-catalog-title">
-                <h2 class="test-section-label" id="test-catalog-title">
-                    Semua Tes Ditugaskan <span class="test-count">{{ $totalCount }}</span>
+            <section class="p-section" aria-labelledby="test-catalog-title">
+                <h2 class="p-section-label" id="test-catalog-title">
+                    Semua Tes Ditugaskan <span class="p-count">{{ $totalCount }}</span>
                 </h2>
                 <div class="test-grid">
                     @foreach($assignments as $assignment)
@@ -442,9 +272,16 @@
                             $category = $categoryLabels[$assignment->test_type] ?? 'Penilaian Psikologi';
                             $isActiveCard = ($active && $assignment->id === $active->id) || $assignment->status === 'in_progress';
                             $isCompleted = $assignment->status === 'completed';
+                            $blockingPrev = (!$isActiveCard && !$isCompleted && $assignment->urutan !== null)
+                                ? $assignments->first(fn ($a) => $a->id !== $assignment->id
+                                    && $a->urutan !== null
+                                    && $a->urutan < $assignment->urutan
+                                    && $a->status !== 'completed')
+                                : null;
                             $isBlockedByActive = !$isActiveCard && !$isCompleted && $active && $assignment->id !== $active->id;
+                            $isBlockedByOrder = !$isActiveCard && !$isCompleted && !$isBlockedByActive && $blockingPrev !== null;
                             $isUnavailable = !$isCompleted && empty($testConfig['available']);
-                            $isReady = !$isActiveCard && !$isCompleted && !$isBlockedByActive && !$isUnavailable;
+                            $isReady = !$isActiveCard && !$isCompleted && !$isBlockedByActive && !$isBlockedByOrder && !$isUnavailable;
 
                             $cardModifier = $isActiveCard
                                 ? 'in_progress'
@@ -452,28 +289,36 @@
 
                             if ($isActiveCard) {
                                 $badgeLabel = 'Berlangsung';
-                                $badgeModifier = 'in_progress';
+                                $badgeClass = 'p-badge--active';
                             } elseif ($isCompleted) {
                                 $badgeLabel = 'Selesai';
-                                $badgeModifier = 'completed';
+                                $badgeClass = 'p-badge--done';
                             } elseif ($isUnavailable) {
                                 $badgeLabel = 'Belum tersedia';
-                                $badgeModifier = 'assigned';
+                                $badgeClass = 'p-badge--locked';
                             } elseif ($isBlockedByActive) {
                                 $badgeLabel = 'Menunggu giliran';
-                                $badgeModifier = 'assigned';
+                                $badgeClass = 'p-badge--locked';
+                            } elseif ($isBlockedByOrder) {
+                                $badgeLabel = 'Terkunci (Urutan)';
+                                $badgeClass = 'p-badge--locked';
                             } else {
                                 $badgeLabel = 'Siap dimulai';
-                                $badgeModifier = 'ready';
+                                $badgeClass = 'p-badge--ready';
                             }
                         @endphp
 
                         <article class="test-card test-card--{{ $cardModifier }}">
                             <div>
                                 <div class="test-card-top">
-                                    <span class="test-order-tag">Urutan {{ $positions[$assignment->id] }} &middot; {{ $category }}</span>
-                                    <span class="test-badge test-badge--{{ $badgeModifier }}">
-                                        <span class="test-dot" aria-hidden="true"></span>{{ $badgeLabel }}
+                                    <span class="test-order-tag">Urutan {{ str_pad((string) $positions[$assignment->id], 2, '0', STR_PAD_LEFT) }} &middot; {{ $category }}</span>
+                                    <span class="p-badge {{ $badgeClass }}">
+                                        @if($isBlockedByOrder || $isBlockedByActive || $isUnavailable)
+                                            <i class="fas fa-lock" aria-hidden="true"></i>
+                                        @else
+                                            <span class="p-badge-dot" aria-hidden="true"></span>
+                                        @endif
+                                        {{ $badgeLabel }}
                                     </span>
                                 </div>
 
@@ -505,21 +350,32 @@
                                             ? route('test.' . $assignment->test_type . '.take', $assignment)
                                             : route('test.take');
                                     @endphp
-                                    <a href="{{ $cardContinueUrl }}" class="test-action test-action--solid">Lanjutkan {{ $assignment->label() }}</a>
+                                    <a href="{{ $cardContinueUrl }}" class="p-btn p-btn--primary">
+                                        <i class="fas fa-play" aria-hidden="true"></i>
+                                        <span>Lanjutkan {{ $assignment->label() }}</span>
+                                    </a>
                                 @elseif($isCompleted)
                                     <span class="test-done-note">Tes telah diselesaikan</span>
                                     <a href="{{ route('test.' . $assignment->test_type . '.result', $assignment) }}" class="test-done-link">Lihat riwayat &rarr;</a>
                                 @elseif($isUnavailable)
-                                    <button type="button" class="test-action" disabled>Belum tersedia</button>
+                                    <button type="button" class="p-btn" disabled>Belum tersedia</button>
                                 @elseif($isBlockedByActive)
-                                    <button type="button" class="test-action" disabled>Menunggu tes aktif selesai</button>
+                                    <button type="button" class="p-btn" disabled>Menunggu tes aktif selesai</button>
+                                @elseif($isBlockedByOrder)
+                                    <button type="button" class="p-btn" disabled>Selesaikan {{ $blockingPrev->label() }} dahulu</button>
                                 @elseif($isPsychological($assignment))
-                                    <a href="{{ route('test.' . $assignment->test_type . '.start', $assignment) }}" class="test-action">Mulai {{ $assignment->label() }}</a>
+                                    <a href="{{ route('test.' . $assignment->test_type . '.start', $assignment) }}" class="p-btn">
+                                        <i class="fas fa-play" aria-hidden="true"></i>
+                                        <span>Mulai {{ $assignment->label() }}</span>
+                                    </a>
                                 @else
                                     <form action="{{ route('test.start') }}" method="POST">
                                         @csrf
                                         <input type="hidden" name="assignment_id" value="{{ $assignment->id }}">
-                                        <button type="submit" class="test-action">Mulai {{ $assignment->label() }}</button>
+                                        <button type="submit" class="p-btn">
+                                            <i class="fas fa-play" aria-hidden="true"></i>
+                                            <span>Mulai {{ $assignment->label() }}</span>
+                                        </button>
                                     </form>
                                 @endif
                             </div>
@@ -529,9 +385,9 @@
             </section>
         @endif
 
-        <div class="test-footer">
-            <a href="{{ route('home') }}" class="test-action test-action--quiet">Kembali ke Dashboard</a>
-            <a href="{{ route('test.status') }}" class="test-action test-action--quiet">Buka Status Tes</a>
+        <div class="p-footer">
+            <a href="{{ route('home') }}" class="p-btn p-btn--quiet">Kembali ke Dashboard</a>
+            <a href="{{ route('test.status') }}" class="p-btn p-btn--quiet">Buka Status Tes</a>
         </div>
     </main>
 </div>
