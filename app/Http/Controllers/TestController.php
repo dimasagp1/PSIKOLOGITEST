@@ -42,6 +42,46 @@ class TestController extends Controller
         ));
     }
 
+    public function tutorial(TestAssignment $assignment)
+    {
+        $user = Auth::user();
+
+        if ($assignment->user_id !== $user->id || $assignment->test_type !== 'kraeplin') {
+            abort(403, 'Akses ditolak.');
+        }
+
+        if (!config('tests.kraeplin.available')) {
+            return redirect()->route('test.index')->with('error', 'Tes Kraepelin sedang tidak tersedia.');
+        }
+
+        if ($assignment->status === 'completed') {
+            return redirect()->route('test.kraeplin.result', $assignment);
+        }
+
+        $activeSession = TestSession::where('user_id', $user->id)
+            ->where('is_completed', false)
+            ->first();
+
+        if ($activeSession) {
+            if ((int) $activeSession->test_assignment_id === (int) $assignment->id) {
+                return redirect()->route('test.take');
+            }
+
+            return redirect()->route('test.index')->with('error', 'Anda masih memiliki tes Kraepelin yang sedang berlangsung.');
+        }
+
+        if (PsychologicalTestResult::where('user_id', $user->id)->where('status', 'in_progress')->exists()) {
+            return redirect()->route('test.index')->with('error', 'Anda masih memiliki tes lain yang belum selesai.');
+        }
+
+        if ($blocking = $assignment->blockingPreviousAssignment()) {
+            return redirect()->route('test.index')
+                ->with('error', "Kerjakan {$blocking->label()} (Urutan {$blocking->urutan}) terlebih dahulu sebelum memulai {$assignment->label()}.");
+        }
+
+        return view('test.kraeplin.tutorial', compact('assignment'));
+    }
+
     public function startTest(Request $request)
     {
         $request->validate([
@@ -73,16 +113,21 @@ class TestController extends Controller
             return redirect()->route('test.index')->with('error', 'Anda masih memiliki tes lain yang belum selesai.');
         }
 
+        $columnCount = (int) config('tests.kraeplin.column_count', 40);
+        $digitsPerColumn = (int) config('tests.kraeplin.digits_per_column', 60);
+        $secondsPerColumn = (int) config('tests.kraeplin.seconds_per_column', 30);
+        $totalTestTime = $columnCount * $secondsPerColumn;
+
         $session = TestSession::create([
             'user_id' => $user->id,
             'test_assignment_id' => $assignment->id,
-            'current_test_data' => (new TestSession())->generateTestData(50),
+            'current_test_data' => (new TestSession())->generateColumnTestData($columnCount, $digitsPerColumn, $secondsPerColumn),
             'current_position' => 0,
-            'time_remaining' => 720, // 12 menit
+            'time_remaining' => $totalTestTime,
             'is_completed' => false,
             'last_question_displayed_at' => Carbon::now(),
-            'auto_skip_interval' => 15, // 15 detik per soal
-            'total_test_time' => 720 // 12 menit
+            'auto_skip_interval' => $secondsPerColumn,
+            'total_test_time' => $totalTestTime,
         ]);
 
         $assignment->update([
@@ -95,7 +140,7 @@ class TestController extends Controller
 
     private function remainingTotalSeconds(TestSession $session): int
     {
-        $totalSeconds = (int) ($session->total_test_time ?: 720);
+        $totalSeconds = (int) ($session->total_test_time ?: 1200);
         $deadline = $session->created_at
             ? $session->created_at->copy()->addSeconds($totalSeconds)
             : now()->addSeconds((int) $session->time_remaining);
@@ -161,8 +206,9 @@ class TestController extends Controller
         }
 
         $remainingTotalSeconds = $this->remainingTotalSeconds($session);
+        $columnsExhausted = $session->isColumnFormat() ? $session->syncColumnProgress() : false;
 
-        if ($remainingTotalSeconds <= 0) {
+        if ($remainingTotalSeconds <= 0 || $columnsExhausted) {
             $this->completeTest($session);
             $session->refresh();
 
@@ -174,7 +220,7 @@ class TestController extends Controller
                 ->with('error', 'Waktu tes sudah habis, namun hasil belum berhasil disimpan. Silakan coba lagi.');
         }
 
-        // Update waktu terakhir soal ditampilkan
+        // Update waktu terakhir soal/kolom ditampilkan
         if (!$session->last_question_displayed_at) {
             $session->update([
                 'last_question_displayed_at' => Carbon::now()
@@ -313,6 +359,133 @@ class TestController extends Controller
         ]);
     }
 
+    public function saveColumnProgress(Request $request)
+    {
+        $validated = $request->validate([
+            'column_index' => 'required|integer|min:0',
+            'answers' => 'nullable|array',
+            'answers.*' => 'nullable|integer|min:0|max:9',
+            'advance' => 'nullable|boolean',
+        ]);
+
+        $user = Auth::user();
+        $session = $this->latestActiveOrCompletedSession($user->id);
+
+        if ($session->is_completed) {
+            return $this->completedSessionResponse($session);
+        }
+
+        if (!$session->isColumnFormat()) {
+            return response()->json(['success' => false, 'error' => 'Format sesi bukan Kraepelin berkolom.'], 422);
+        }
+
+        $columnIndex = (int) $validated['column_index'];
+        $answers = $validated['answers'] ?? [];
+        $shouldAdvance = (bool) ($validated['advance'] ?? false);
+
+        $shouldComplete = \DB::transaction(function () use ($session, $columnIndex, $answers, $shouldAdvance) {
+            $locked = TestSession::where('id', $session->id)->lockForUpdate()->first();
+            if (!$locked || $locked->is_completed) {
+                return false;
+            }
+
+            $locked->syncColumnProgress();
+            $currentPos = (int) $locked->current_position;
+
+            // Izinkan flush untuk kolom aktif atau kolom tepat sebelumnya bila terjadi jeda jaringan
+            if ($columnIndex >= max(0, $currentPos - 1) && $columnIndex <= $currentPos) {
+                $testData = $locked->current_test_data;
+                if (isset($testData['columns'][$columnIndex])) {
+                    $testData['columns'][$columnIndex] = $this->applyColumnAnswers(
+                        $testData['columns'][$columnIndex],
+                        $answers
+                    );
+                    $locked->current_test_data = $testData;
+                    $locked->save();
+                }
+            }
+
+            if ($shouldAdvance && (int) $locked->current_position === $columnIndex && $locked->getRemainingTimeForCurrentQuestion() <= 1) {
+                $locked->current_position = min($locked->columnCount(), $columnIndex + 1);
+                $locked->last_question_displayed_at = Carbon::now();
+                $locked->save();
+            }
+
+            return (int) $locked->current_position >= $locked->columnCount()
+                || $this->remainingTotalSeconds($locked) <= 0;
+        });
+
+        $session->refresh();
+        if ($session->is_completed) {
+            return $this->completedSessionResponse($session);
+        }
+
+        if ($shouldComplete) {
+            return $this->completeTest($session);
+        }
+
+        return response()->json([
+            'success' => true,
+            'completed' => false,
+            'current_column' => (int) $session->current_position,
+            'remaining_column_seconds' => $session->getRemainingTimeForCurrentQuestion(),
+            'total_time_remaining' => $this->remainingTotalSeconds($session),
+        ]);
+    }
+
+    private function applyColumnAnswers(array $column, array $answers): array
+    {
+        $items = $column['items'] ?? [];
+        $maxRow = -1;
+
+        foreach ($items as $rowIdx => $item) {
+            $key = (string) ($item['row'] ?? $rowIdx);
+            if (array_key_exists($key, $answers) && $answers[$key] !== null && $answers[$key] !== '') {
+                $userVal = (int) $answers[$key];
+                $isCorrect = $userVal === (int) ($item['correct_unit'] ?? -1);
+                $items[$rowIdx]['user_answer'] = $userVal;
+                $items[$rowIdx]['is_correct'] = $isCorrect;
+                $items[$rowIdx]['skipped'] = false;
+                $items[$rowIdx]['answered_at'] = $items[$rowIdx]['answered_at'] ?? now()->toIso8601String();
+                $maxRow = max($maxRow, (int) $rowIdx);
+            } elseif (($item['user_answer'] ?? null) !== null) {
+                $maxRow = max($maxRow, (int) $rowIdx);
+            }
+        }
+
+        $correct = 0;
+        $wrong = 0;
+        $skipped = 0;
+
+        foreach ($items as $rowIdx => $item) {
+            $ans = $item['user_answer'] ?? null;
+            if ($ans === null || $ans === '') {
+                if ($rowIdx < $maxRow) {
+                    $items[$rowIdx]['skipped'] = true;
+                    $items[$rowIdx]['is_correct'] = false;
+                    $skipped++;
+                } else {
+                    $items[$rowIdx]['skipped'] = false;
+                    $items[$rowIdx]['is_correct'] = false;
+                }
+            } elseif (!empty($item['is_correct'])) {
+                $items[$rowIdx]['skipped'] = false;
+                $correct++;
+            } else {
+                $items[$rowIdx]['skipped'] = false;
+                $wrong++;
+            }
+        }
+
+        $column['items'] = $items;
+        $column['attempted_count'] = $correct + $wrong;
+        $column['correct_count'] = $correct;
+        $column['wrong_count'] = $wrong;
+        $column['skipped_count'] = $skipped;
+
+        return $column;
+    }
+
     public function checkAutoSkip()
     {
         $user = Auth::user();
@@ -320,6 +493,24 @@ class TestController extends Controller
 
         if ($session->is_completed) {
             return $this->completedSessionResponse($session);
+        }
+
+        if ($session->isColumnFormat()) {
+            $columnsDone = $session->syncColumnProgress();
+            $remainingTotalSeconds = $this->remainingTotalSeconds($session);
+
+            if ($columnsDone || $remainingTotalSeconds <= 0) {
+                return $this->completeTest($session);
+            }
+
+            return response()->json([
+                'success' => true,
+                'is_column_mode' => true,
+                'should_skip' => false,
+                'current_column' => (int) $session->current_position,
+                'remaining_time_for_question' => $session->getRemainingTimeForCurrentQuestion(),
+                'total_time_remaining' => $remainingTotalSeconds,
+            ]);
         }
 
         $remainingTotalSeconds = $this->remainingTotalSeconds($session);
@@ -363,6 +554,20 @@ class TestController extends Controller
             return $this->completedSessionResponse($session);
         }
 
+        if ($session->isColumnFormat() && $request->has('column_index')) {
+            $columnIndex = (int) $request->input('column_index');
+            $answers = is_array($request->input('answers')) ? $request->input('answers') : [];
+            $testData = $session->current_test_data;
+            if (isset($testData['columns'][$columnIndex])) {
+                $testData['columns'][$columnIndex] = $this->applyColumnAnswers(
+                    $testData['columns'][$columnIndex],
+                    $answers
+                );
+                $session->current_test_data = $testData;
+                $session->save();
+            }
+        }
+
         \Log::info("Manual test completion triggered by user");
 
         return $this->completeTest($session);
@@ -371,54 +576,63 @@ class TestController extends Controller
     private function completeTest($session)
     {
         $testData = $session->current_test_data;
-        
+
         $correctAnswers = 0;
         $wrongAnswers = 0;
         $skippedAnswers = 0;
         $totalScore = 0;
-        
-        \Log::info("=== COMPLETE TEST START ===");
-        \Log::info("Total questions: " . count($testData));
-        
-        // Hitung ulang semua jawaban dengan validasi ketat
-        foreach ($testData as $index => $item) {
-            $num1 = $item['number1'] ?? '?';
-            $num2 = $item['number2'] ?? '?';
-            $correct = $item['correct_answer'] ?? '?';
-            $userAnswer = $item['user_answer'] ?? null;
-            $isCorrect = (bool) ($item['is_correct'] ?? false);
-            $skipped = (bool) ($item['skipped'] ?? false);
-            $userAnswerLabel = $userAnswer ?? 'NULL';
 
-            // Soal yang belum pernah dijawab (user_answer === null) dicatat sebagai dilewati, bukan salah
-            if ($skipped || $userAnswer === null) {
-                $testData[$index]['skipped'] = true;
-                $testData[$index]['is_correct'] = false;
-                $testData[$index]['score'] = 0;
-                $skippedAnswers++;
-                \Log::info("Soal {$index}: {$num1} + {$num2} = {$correct} | USER: SKIPPED");
-            } elseif ($isCorrect) {
-                $testData[$index]['skipped'] = false;
-                $correctAnswers++;
-                $totalScore++;
-                \Log::info("Soal {$index}: {$num1} + {$num2} = {$correct} | USER: {$userAnswerLabel} ✅ CORRECT");
-            } else {
-                $testData[$index]['skipped'] = false;
-                $wrongAnswers++;
-                \Log::info("Soal {$index}: {$num1} + {$num2} = {$correct} | USER: {$userAnswerLabel} ❌ WRONG");
+        \Log::info("=== COMPLETE TEST START ===");
+
+        if ($session->isColumnFormat()) {
+            foreach ($testData['columns'] as $colIndex => $col) {
+                $normalizedCol = $this->applyColumnAnswers($col, []);
+                $testData['columns'][$colIndex] = $normalizedCol;
+                $correctAnswers += (int) ($normalizedCol['correct_count'] ?? 0);
+                $wrongAnswers += (int) ($normalizedCol['wrong_count'] ?? 0);
+                $skippedAnswers += (int) ($normalizedCol['skipped_count'] ?? 0);
+            }
+            $totalScore = $correctAnswers;
+        } else {
+            \Log::info("Total questions: " . count($testData));
+
+            // Hitung ulang semua jawaban dengan validasi ketat (format lama 50 soal)
+            foreach ($testData as $index => $item) {
+                $num1 = $item['number1'] ?? '?';
+                $num2 = $item['number2'] ?? '?';
+                $correct = $item['correct_answer'] ?? '?';
+                $userAnswer = $item['user_answer'] ?? null;
+                $isCorrect = (bool) ($item['is_correct'] ?? false);
+                $skipped = (bool) ($item['skipped'] ?? false);
+                $userAnswerLabel = $userAnswer ?? 'NULL';
+
+                // Soal yang belum pernah dijawab (user_answer === null) dicatat sebagai dilewati, bukan salah
+                if ($skipped || $userAnswer === null) {
+                    $testData[$index]['skipped'] = true;
+                    $testData[$index]['is_correct'] = false;
+                    $testData[$index]['score'] = 0;
+                    $skippedAnswers++;
+                    \Log::info("Soal {$index}: {$num1} + {$num2} = {$correct} | USER: SKIPPED");
+                } elseif ($isCorrect) {
+                    $testData[$index]['skipped'] = false;
+                    $correctAnswers++;
+                    $totalScore++;
+                    \Log::info("Soal {$index}: {$num1} + {$num2} = {$correct} | USER: {$userAnswerLabel} ✅ CORRECT");
+                } else {
+                    $testData[$index]['skipped'] = false;
+                    $wrongAnswers++;
+                    \Log::info("Soal {$index}: {$num1} + {$num2} = {$correct} | USER: {$userAnswerLabel} ❌ WRONG");
+                }
+            }
+
+            $totalCount = max(1, count($testData));
+            $totalCalculated = $correctAnswers + $wrongAnswers + $skippedAnswers;
+            if ($totalCalculated !== $totalCount) {
+                $skippedAnswers = $totalCount - $correctAnswers - $wrongAnswers;
             }
         }
-        
+
         \Log::info("FINAL COUNT - Correct: {$correctAnswers}, Wrong: {$wrongAnswers}, Skipped: {$skippedAnswers}, Total Score: {$totalScore}");
-        
-        // Validasi total harus 50
-        $totalCalculated = $correctAnswers + $wrongAnswers + $skippedAnswers;
-        if ($totalCalculated !== 50) {
-            \Log::warning("Total tidak 50! Calculated: {$totalCalculated}. Adjusting...");
-            // Adjust skipped answers to make total 50
-            $skippedAnswers = 50 - $correctAnswers - $wrongAnswers;
-            \Log::info("Adjusted - Correct: {$correctAnswers}, Wrong: {$wrongAnswers}, Skipped: {$skippedAnswers}");
-        }
         
         try {
             // Simpan hasil tes dengan transaction & row lock untuk mencegah duplikasi
@@ -428,7 +642,8 @@ class TestController extends Controller
                     return;
                 }
 
-                $totalTestTime = (int) ($lockedSession->total_test_time ?: 720);
+                $defaultTotalTime = $lockedSession->isColumnFormat() ? 600 : 720;
+                $totalTestTime = (int) ($lockedSession->total_test_time ?: $defaultTotalTime);
                 $elapsed = $lockedSession->created_at
                     ? $lockedSession->created_at->diffInSeconds(now())
                     : ($totalTestTime - (int) $lockedSession->time_remaining);
@@ -513,6 +728,10 @@ class TestController extends Controller
         \Log::info("Total Score: " . $kraeplinTest->total_score);
         
         $testData = $kraeplinTest->test_data;
+        if (is_array($testData) && ($testData['format'] ?? null) === 'columns') {
+            \Log::info("Columns completed: " . count($testData['columns'] ?? []));
+            return;
+        }
         $calculatedCorrect = 0;
         $calculatedWrong = 0;
         $calculatedSkipped = 0;

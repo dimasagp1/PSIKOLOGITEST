@@ -580,7 +580,7 @@
                                 <small>{{ $test['description'] ?? '' }}</small>
                             </div>
                             <div class="w-mod-meta">
-                                {{ $test['question_count'] ?? 0 }} item &middot; {{ $test['duration_minutes'] ?? 0 }} mnt
+                                {{ !empty($test['column_count']) ? $test['column_count'] . ' kolom' : ($test['question_count'] ?? 0) . ' item' }} &middot; {{ $test['duration_minutes'] ?? 0 }} mnt
                             </div>
                         </div>
                     @endforeach

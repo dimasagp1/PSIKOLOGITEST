@@ -102,6 +102,10 @@
     $skippedAnswers = (int) ($test->skipped_answers ?? 0);
 
     $detailedAnalysis = $test->detailed_analysis ?? [];
+    $isCol = ($detailedAnalysis['format'] ?? null) === 'columns' || $test->isColumnFormat();
+    $colCount = $isCol ? max(1, (int) ($detailedAnalysis['column_count'] ?? $test->columnCount())) : 0;
+    $colCorrects = $detailedAnalysis['column_corrects'] ?? [];
+    $colAttempteds = $detailedAnalysis['column_attempteds'] ?? [];
     $sectionAnalysis = $detailedAnalysis['section_analysis'] ?? [
         'pangker_percentage' => 0,
         'janker_percentage' => 0,
@@ -157,7 +161,9 @@
         return ['bar' => '#C2410C', 'bg' => '#FFEDD5', 'border' => '#FDBA74', 'text' => '#7C2D12'];
     };
 
-    $speedTone = $statusTone($speedFactor, 20, 12);
+    $speedTone = $isCol
+        ? $statusTone($speedFactor, 48, 28)
+        : $statusTone($speedFactor, 20, 12);
     $accTone = $statusTone($accuracyRate, 80, 65);
     $rhythmTone = $statusTone($rhythmFactor, 80, 60);
     $consTone = $statusTone($consistencyRate, 80, 60);
@@ -227,13 +233,21 @@
         <div class="scoring-card">
             <h4>Kecepatan (Speed)</h4>
             <div class="scoring-value">{{ number_format($speedFactor, 1, ',', '.') }} <span style="font-size: 12px; font-weight: 600; color: #57504A;">soal/mnt</span></div>
-            <div class="ka-bar"><span style="width: {{ $hasAttempts ? min(100, ($speedFactor / 25) * 100) : 0 }}%; background: {{ $speedTone['bar'] }};"></span></div>
+            <div class="ka-bar"><span style="width: {{ $hasAttempts ? min(100, ($speedFactor / ($isCol ? 64 : 25)) * 100) : 0 }}%; background: {{ $speedTone['bar'] }};"></span></div>
             <span class="ka-status-pill" style="background: {{ $speedTone['bg'] }}; border-color: {{ $speedTone['border'] }}; color: {{ $speedTone['text'] }};">
                 @if(!$hasAttempts) Belum ada data
-                @elseif($speedFactor >= 22) Sangat Cepat
-                @elseif($speedFactor >= 15) Memadai
-                @elseif($speedFactor >= 10) Sedang
-                @else Lambat
+                @elseif($isCol)
+                    @if($speedFactor >= 48) Sangat Cepat
+                    @elseif($speedFactor >= 32) Memadai
+                    @elseif($speedFactor >= 20) Sedang
+                    @else Lambat
+                    @endif
+                @else
+                    @if($speedFactor >= 22) Sangat Cepat
+                    @elseif($speedFactor >= 15) Memadai
+                    @elseif($speedFactor >= 10) Sedang
+                    @else Lambat
+                    @endif
                 @endif
             </span>
             <p class="scoring-caption" style="color: #57504A;">Jumlah soal dikerjakan per menit.</p>
@@ -337,7 +351,7 @@
             </div>
         </div>
         <div class="scoring-card" style="background: #FFFFFF;">
-            <h4 style="margin-bottom: 10px;">Tren Performa (Per 10 Soal)</h4>
+            <h4 style="margin-bottom: 10px;">{{ $isCol ? "Kurva Kerja per Kolom (K1–K{$colCount})" : 'Tren Performa (Per 10 Soal)' }}</h4>
             <div class="ka-chart-box">
                 <canvas id="performanceTrendChart"></canvas>
             </div>
@@ -345,28 +359,28 @@
     </div>
 
     <div class="scoring-section">
-        <h3>Rincian Segmen Soal (Awal, Inti, Akhir)</h3>
+        <h3>{{ $isCol ? 'Rincian Segmen Kolom (Awal, Inti, Akhir)' : 'Rincian Segmen Soal (Awal, Inti, Akhir)' }}</h3>
         <div class="ka-seg-grid">
             <div class="ka-seg-card">
-                <div class="ka-seg-label">Bagian Awal (1&ndash;10)</div>
-                <div class="ka-seg-score">{{ $pangker }}<span style="font-size: 13px; color: #57504A;">/10</span></div>
+                <div class="ka-seg-label">{{ $isCol ? 'Bagian Awal (K1–10)' : 'Bagian Awal (1–10)' }}</div>
+                <div class="ka-seg-score">{{ $pangker }}<span style="font-size: 13px; color: #57504A;">{{ $isCol ? ' benar' : '/10' }}</span></div>
                 <div class="ka-bar"><span style="width: {{ min(100, max(0, $sectionAnalysis['pangker_percentage'] ?? 0)) }}%; background: #1F6F6B;"></span></div>
                 <div class="ka-seg-sub mt-2">{{ $sectionAnalysis['pangker_percentage'] ?? 0 }}% &middot; Adaptasi awal</div>
             </div>
             <div class="ka-seg-card">
-                <div class="ka-seg-label">Bagian Inti (11&ndash;40)</div>
-                <div class="ka-seg-score">{{ $janker }}<span style="font-size: 13px; color: #57504A;">/30</span></div>
+                <div class="ka-seg-label">{{ $isCol ? 'Bagian Inti (K11–30)' : 'Bagian Inti (11–40)' }}</div>
+                <div class="ka-seg-score">{{ $janker }}<span style="font-size: 13px; color: #57504A;">{{ $isCol ? ' benar' : '/30' }}</span></div>
                 <div class="ka-bar"><span style="width: {{ min(100, max(0, $sectionAnalysis['janker_percentage'] ?? 0)) }}%; background: #0F766E;"></span></div>
                 <div class="ka-seg-sub mt-2">{{ $sectionAnalysis['janker_percentage'] ?? 0 }}% &middot; Stabilisasi inti</div>
             </div>
             <div class="ka-seg-card">
-                <div class="ka-seg-label">Bagian Akhir (41&ndash;50)</div>
-                <div class="ka-seg-score">{{ $tiangker }}<span style="font-size: 13px; color: #57504A;">/10</span></div>
+                <div class="ka-seg-label">{{ $isCol ? 'Bagian Akhir (K31–40)' : 'Bagian Akhir (41–50)' }}</div>
+                <div class="ka-seg-score">{{ $tiangker }}<span style="font-size: 13px; color: #57504A;">{{ $isCol ? ' benar' : '/10' }}</span></div>
                 <div class="ka-bar"><span style="width: {{ min(100, max(0, $sectionAnalysis['tiangker_percentage'] ?? 0)) }}%; background: #B45309;"></span></div>
                 <div class="ka-seg-sub mt-2">{{ $sectionAnalysis['tiangker_percentage'] ?? 0 }}% &middot; Ketahanan akhir</div>
             </div>
             <div class="ka-seg-card">
-                <div class="ka-seg-label">Selisih Soal 50 vs 1</div>
+                <div class="ka-seg-label">{{ $isCol ? "Selisih Kolom K{$colCount} vs K1" : 'Selisih Soal 50 vs 1' }}</div>
                 <div class="ka-seg-score" style="color: {{ $y50_minus_y0 >= 0 ? '#14532D' : '#9A3412' }};">
                     {{ $y50_minus_y0 >= 0 ? '+' : '' }}{{ $y50_minus_y0 }}
                 </div>
@@ -376,7 +390,7 @@
                     @else Stabil
                     @endif
                 </span>
-                <div class="ka-seg-sub mt-2">Y(50) &minus; Y(0)</div>
+                <div class="ka-seg-sub mt-2">{{ $isCol ? "K{$colCount} − K1" : 'Y(50) − Y(0)' }}</div>
             </div>
         </div>
     </div>
@@ -386,15 +400,15 @@
         <div class="ka-seg-grid">
             @foreach($quarters as $quarter)
                 @php
-                    $qTotal = max(1, (int) ($quarter['total'] ?? 1));
+                    $qTarget = max(1, (int) ($quarter['target'] ?? $quarter['total'] ?? 1));
                     $qScore = (int) ($quarter['score'] ?? 0);
-                    $qPct = round(($qScore / $qTotal) * 100, 1);
+                    $qPct = round(min(100, ($qScore / $qTarget) * 100), 1);
                     $qTone = $statusTone($qPct, 80, 55);
                 @endphp
                 <div class="ka-seg-card">
                     <div class="ka-seg-label">Kuartal {{ $quarter['range'] }}</div>
                     <div class="ka-seg-sub">{{ $quarter['label'] }}</div>
-                    <div class="ka-seg-score">{{ $qScore }}<span style="font-size: 13px; color: #57504A;">/{{ $qTotal }}</span></div>
+                    <div class="ka-seg-score">{{ $qScore }}<span style="font-size: 13px; color: #57504A;">/{{ $qTarget }}</span></div>
                     <div class="ka-bar"><span style="width: {{ min(100, max(0, $qPct)) }}%; background: {{ $qTone['bar'] }};"></span></div>
                     <span class="ka-status-pill" style="background: {{ $qTone['bg'] }}; border-color: {{ $qTone['border'] }}; color: {{ $qTone['text'] }};">
                         @if(!$hasAttempts) Belum ada data ({{ $qPct }}%)
@@ -461,11 +475,14 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    const isColFormat = @json($isCol);
     const ctx2 = document.getElementById('sectionPerformanceChart').getContext('2d');
     new Chart(ctx2, {
         type: 'bar',
         data: {
-            labels: [['Awal', '(1-10)'], ['Inti', '(11-40)'], ['Akhir', '(41-50)']],
+            labels: isColFormat
+                ? [['Awal', '(K1–10)'], ['Inti', '(K11–30)'], ['Akhir', '(K31–40)']]
+                : [['Awal', '(1-10)'], ['Inti', '(11-40)'], ['Akhir', '(41-50)']],
             datasets: [{
                 label: 'Jawaban Benar',
                 data: [sectionData.pangker, sectionData.janker, sectionData.tiangker],
@@ -479,7 +496,7 @@ document.addEventListener('DOMContentLoaded', function() {
             scales: {
                 y: {
                     beginAtZero: true,
-                    max: 30,
+                    suggestedMax: isColFormat ? undefined : 30,
                     title: { display: true, text: 'Jumlah Benar' },
                     grid: { color: 'rgba(36,33,30,0.08)' }
                 },
@@ -490,6 +507,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 tooltip: {
                     callbacks: {
                         label: function(context) {
+                            if (isColFormat) {
+                                return `Benar: ${context.raw} soal`;
+                            }
                             const maxScore = context.dataIndex === 1 ? 30 : 10;
                             const percentage = ((context.raw / maxScore) * 100).toFixed(1);
                             return `Benar: ${context.raw}/${maxScore} (${percentage}%)`;
@@ -501,43 +521,80 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     const ctx3 = document.getElementById('performanceTrendChart').getContext('2d');
+    const colCorrects = @json(array_values($colCorrects));
+    const colAttempteds = @json(array_values($colAttempteds));
+    const colLabels = colCorrects.map((_, i) => 'K' + (i + 1));
+
     new Chart(ctx3, {
         type: 'line',
-        data: {
-            labels: ['1-10', '11-20', '21-30', '31-40', '41-50'],
-            datasets: [{
-                label: 'Benar per 10 Soal',
-                data: @json(array_values($buckets10)),
-                borderColor: '#1F6F6B',
-                backgroundColor: 'rgba(31, 111, 107, 0.12)',
-                borderWidth: 2.5,
-                fill: true,
-                tension: 0.32,
-                pointBackgroundColor: '#1F6F6B',
-                pointBorderColor: '#FFFFFF',
-                pointBorderWidth: 2,
-                pointRadius: 5,
-                pointHoverRadius: 7
-            }]
-        },
+        data: isColFormat
+            ? {
+                labels: colLabels,
+                datasets: [
+                    {
+                        label: 'Dikerjakan',
+                        data: colAttempteds,
+                        borderColor: '#94A3B8',
+                        borderDash: [4, 3],
+                        borderWidth: 1.5,
+                        fill: false,
+                        tension: 0.25,
+                        pointRadius: 2
+                    },
+                    {
+                        label: 'Jawaban Benar',
+                        data: colCorrects,
+                        borderColor: '#1F6F6B',
+                        backgroundColor: 'rgba(31, 111, 107, 0.14)',
+                        borderWidth: 2.2,
+                        fill: true,
+                        tension: 0.25,
+                        pointBackgroundColor: '#1F6F6B',
+                        pointBorderColor: '#FFFFFF',
+                        pointBorderWidth: 1.5,
+                        pointRadius: 3.5,
+                        pointHoverRadius: 6
+                    }
+                ]
+            }
+            : {
+                labels: ['1-10', '11-20', '21-30', '31-40', '41-50'],
+                datasets: [{
+                    label: 'Benar per 10 Soal',
+                    data: @json(array_values($buckets10)),
+                    borderColor: '#1F6F6B',
+                    backgroundColor: 'rgba(31, 111, 107, 0.12)',
+                    borderWidth: 2.5,
+                    fill: true,
+                    tension: 0.32,
+                    pointBackgroundColor: '#1F6F6B',
+                    pointBorderColor: '#FFFFFF',
+                    pointBorderWidth: 2,
+                    pointRadius: 5,
+                    pointHoverRadius: 7
+                }]
+            },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             scales: {
                 y: {
                     beginAtZero: true,
-                    max: 10,
-                    ticks: { stepSize: 2 },
-                    title: { display: true, text: 'Jawaban Benar' },
+                    suggestedMax: isColFormat ? {{ (int) ($detailedAnalysis['pairs_per_column'] ?? 59) }} : 10,
+                    ticks: { stepSize: isColFormat ? {{ ((int) ($detailedAnalysis['pairs_per_column'] ?? 59)) > 30 ? 10 : 4 }} : 2 },
+                    title: { display: true, text: isColFormat ? 'Capaian per Kolom' : 'Jawaban Benar' },
                     grid: { color: 'rgba(36,33,30,0.08)' }
                 },
                 x: { grid: { color: 'rgba(36,33,30,0.05)' } }
             },
             plugins: {
-                legend: { display: false },
+                legend: { display: isColFormat, position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } },
                 tooltip: {
                     callbacks: {
                         label: function(context) {
+                            if (isColFormat) {
+                                return `${context.dataset.label} (${context.label}): ${context.raw} soal`;
+                            }
                             return `Soal ${context.label}: ${context.raw}/10 benar`;
                         }
                     }

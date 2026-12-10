@@ -190,6 +190,10 @@ class TestScoringService
 
     public function kraepelin(KraeplinTest $test): array
     {
+        if ($test->isColumnFormat()) {
+            return $this->kraepelinColumns($test);
+        }
+
         $data = is_array($test->test_data) ? $test->test_data : [];
         $n = count($data);
 
@@ -275,6 +279,129 @@ class TestScoringService
             'meta' => $this->meta(),
             'interpretation' => $hasAttempts
                 ? config('scoring.kraeplin.interpretation')
+                : 'Peserta belum menjawab satu soal pun pada Tes Kraepelin sehingga konsistensi dan ketahanan tidak dapat dianalisis.',
+        ];
+    }
+
+    private function kraepelinColumns(KraeplinTest $test): array
+    {
+        $columns = $test->test_data['columns'] ?? [];
+        $n = count($columns);
+
+        if ($n === 0) {
+            return [
+                'is_column_format' => true,
+                'components' => [],
+                'series' => [],
+                'attempted_series' => [],
+                'meta' => $this->meta(),
+                'interpretation' => config('scoring.kraeplin.interpretation'),
+            ];
+        }
+
+        $series = [];
+        $attemptedSeries = [];
+        $wrongTotal = 0;
+        $skippedTotal = 0;
+        $attempted = 0;
+
+        foreach ($columns as $col) {
+            if (!empty($col['items']) && is_array($col['items'])) {
+                $c = 0;
+                $w = 0;
+                $s = 0;
+                foreach ($col['items'] as $item) {
+                    if (isset($item['user_answer']) && $item['user_answer'] !== null && $item['user_answer'] !== '') {
+                        if (!empty($item['is_correct'])) {
+                            $c++;
+                        } else {
+                            $w++;
+                        }
+                    } elseif (!empty($item['skipped'])) {
+                        $s++;
+                    }
+                }
+            } else {
+                $c = (int) ($col['correct_count'] ?? 0);
+                $w = (int) ($col['wrong_count'] ?? 0);
+                $s = (int) ($col['skipped_count'] ?? 0);
+            }
+            $att = $c + $w;
+            $series[] = $c;
+            $attemptedSeries[] = $att;
+            $wrongTotal += $w;
+            $skippedTotal += $s;
+            $attempted += $att;
+        }
+
+        $sumY = array_sum($series);
+        $panker = $sumY / $n;
+        $tianker = $wrongTotal + $skippedTotal;
+
+        $deviation = 0.0;
+        foreach ($series as $value) {
+            $deviation += abs($value - $panker);
+        }
+        $janker = $deviation / $n;
+
+        $sumX = 0;
+        $sumY2 = 0;
+        $sumXY = 0;
+        $sumX2 = 0;
+        foreach ($series as $index => $value) {
+            $x = $index + 1;
+            $sumX += $x;
+            $sumY2 += $value;
+            $sumXY += $x * $value;
+            $sumX2 += $x * $x;
+        }
+        $denominator = ($n * $sumX2) - ($sumX * $sumX);
+        $slope = $denominator !== 0
+            ? (($n * $sumXY) - ($sumX * $sumY2)) / $denominator
+            : 0.0;
+        $hanker = $n * $slope;
+
+        $values = [
+            'panker' => round($panker, 2),
+            'tianker' => $tianker,
+            'janker' => round($janker, 2),
+            'hanker' => round($hanker, 2),
+        ];
+
+        $components = [];
+        $hasAttempts = $attempted > 0;
+        $secondsPerCol = max(1, (int) ($test->test_data['seconds_per_column'] ?? 30));
+        $definitions = $secondsPerCol >= 25
+            ? config('scoring.kraeplin.column_components', config('scoring.kraeplin.components'))
+            : config('scoring.kraeplin.column_components_15s', config('scoring.kraeplin.column_components'));
+
+        foreach ($definitions as $key => $definition) {
+            $value = $values[$key];
+            $category = $hasAttempts
+                ? $this->category($value, $definition['thresholds'])
+                : (in_array($key, ['janker', 'hanker'], true) ? 'Tidak dapat dianalisis' : 'Belum ada jawaban');
+
+            $components[$key] = [
+                'label' => $definition['label'],
+                'description' => $definition['description'],
+                'higher_is_better' => $definition['higher_is_better'],
+                'value' => $value,
+                'category' => $category,
+            ];
+        }
+
+        return [
+            'is_column_format' => true,
+            'column_count' => $n,
+            'pairs_per_column' => (int) ($test->test_data['pairs_per_column'] ?? 59),
+            'seconds_per_column' => $secondsPerCol,
+            'components' => $components,
+            'series' => $series,
+            'attempted_series' => $attemptedSeries,
+            'has_attempts' => $hasAttempts,
+            'meta' => $this->meta(),
+            'interpretation' => $hasAttempts
+                ? 'Empat komponen Kraepelin (Panker, Tianker, Janker, dan Hanker) dihitung dari capaian aktual per kolom pada ' . $n . ' lajur vertikal.'
                 : 'Peserta belum menjawab satu soal pun pada Tes Kraepelin sehingga konsistensi dan ketahanan tidak dapat dianalisis.',
         ];
     }

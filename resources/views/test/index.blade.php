@@ -329,9 +329,13 @@
 
                                 <div class="test-specs">
                                     <div class="test-spec-item">
-                                        <span class="test-spec-label">Jumlah Soal</span>
+                                        <span class="test-spec-label">{{ !empty($testConfig['column_count']) ? 'Format Lajur' : 'Jumlah Soal' }}</span>
                                         <span class="test-spec-value">
-                                            {{ !empty($testConfig['question_count']) ? $testConfig['question_count'] . ' soal' : '-' }}
+                                            @if(!empty($testConfig['column_count']))
+                                                {{ $testConfig['column_count'] }} kolom
+                                            @else
+                                                {{ !empty($testConfig['question_count']) ? $testConfig['question_count'] . ' soal' : '-' }}
+                                            @endif
                                         </span>
                                     </div>
                                     <div class="test-spec-item">
@@ -369,14 +373,10 @@
                                         <span>Mulai {{ $assignment->label() }}</span>
                                     </a>
                                 @else
-                                    <form action="{{ route('test.start') }}" method="POST">
-                                        @csrf
-                                        <input type="hidden" name="assignment_id" value="{{ $assignment->id }}">
-                                        <button type="submit" class="p-btn">
-                                            <i class="fas fa-play" aria-hidden="true"></i>
-                                            <span>Mulai {{ $assignment->label() }}</span>
-                                        </button>
-                                    </form>
+                                    <a href="{{ route('test.kraeplin.tutorial', $assignment) }}" class="p-btn">
+                                        <i class="fas fa-play" aria-hidden="true"></i>
+                                        <span>Mulai {{ $assignment->label() }}</span>
+                                    </a>
                                 @endif
                             </div>
                         </article>

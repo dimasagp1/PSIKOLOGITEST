@@ -14,10 +14,16 @@
     }
     $durationText = floor($durationSeconds / 60) . ' menit ' . ($durationSeconds % 60) . ' detik';
 
-    $totalQuestions = (int) config('tests.kraeplin.question_count', 50);
+    $isColFormat = $kraeplinTest ? $kraeplinTest->isColumnFormat() : false;
+    $colCount = $isColFormat ? $kraeplinTest->columnCount() : 0;
+    $activeCols = $isColFormat ? (int) ($kraeplinTest->analysis_results['active_columns'] ?? 0) : 0;
+    $totalQuestions = $kraeplinTest ? $kraeplinTest->totalQuestionsCount() : (int) config('tests.kraeplin.question_count', 2360);
     $answeredCount = $kraeplinTest
-        ? min((int) $kraeplinTest->correct_answers + (int) $kraeplinTest->wrong_answers, $totalQuestions ?: PHP_INT_MAX)
+        ? (int) $kraeplinTest->correct_answers + (int) $kraeplinTest->wrong_answers
         : 0;
+    if (!$isColFormat) {
+        $answeredCount = min($answeredCount, $totalQuestions ?: PHP_INT_MAX);
+    }
     $completedAt = $assignment->completed_at ?? $kraeplinTest?->created_at;
 
     $nextAssignment = $assignments->first(function ($item) use ($assignment) {
@@ -73,8 +79,14 @@
                         <strong class="is-data">{{ $durationText }}</strong>
                     </div>
                     <div class="psy-done-stat">
-                        <span>Soal Terjawab</span>
-                        <strong class="is-data">{{ $answeredCount }} dari {{ $totalQuestions }}</strong>
+                        <span>{{ $isColFormat ? 'Jumlah Terjawab' : 'Soal Terjawab' }}</span>
+                        <strong class="is-data">
+                            @if($isColFormat)
+                                {{ $answeredCount }} soal ({{ $activeCols }}/{{ $colCount }} kolom)
+                            @else
+                                {{ $answeredCount }} dari {{ $totalQuestions }}
+                            @endif
+                        </strong>
                     </div>
                 </div>
 

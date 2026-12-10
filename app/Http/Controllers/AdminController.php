@@ -88,11 +88,14 @@ class AdminController extends Controller
             $test->ensureAnalysisCalculated();
             $accuracy = $test->analysis_results['accuracy'] ?? null;
             $level = $test->analysis_results['performance_level'] ?? null;
+            $scorePrefix = $test->isColumnFormat()
+                ? $test->correct_answers . ' benar (' . ($test->analysis_results['active_columns'] ?? 0) . '/' . $test->columnCount() . ' kolom)'
+                : $test->correct_answers . '/50 benar';
             $recentActivities->push([
                 'user' => $test->user,
                 'type' => 'kraeplin',
                 'label' => config('tests.kraeplin.short', 'Kraepelin'),
-                'summary' => $test->correct_answers . '/50 benar'
+                'summary' => $scorePrefix
                     . ($accuracy !== null ? ' · Akurasi ' . number_format((float) $accuracy, 1, ',', '.') . '%' : '')
                     . ($level ? ' · ' . $level : ''),
                 'status_label' => $level ?? 'Selesai',
@@ -500,9 +503,12 @@ public function changePassword(Request $request, User $user)
             if ($latestKraeplin) {
                 $latestKraeplin->ensureAnalysisCalculated();
                 $accuracy = $latestKraeplin->analysis_results['accuracy'] ?? null;
+                $krPrefix = $latestKraeplin->isColumnFormat()
+                    ? $latestKraeplin->correct_answers . ' benar (' . ($latestKraeplin->analysis_results['active_columns'] ?? 0) . '/' . $latestKraeplin->columnCount() . ' kolom)'
+                    : $latestKraeplin->correct_answers . '/50 benar';
                 $items['kraeplin'] = [
                     'label' => 'Kraepelin',
-                    'summary' => $latestKraeplin->correct_answers . '/50 benar'
+                    'summary' => $krPrefix
                         . ($accuracy !== null ? ' · Akurasi ' . $accuracy . '%' : ''),
                     'url' => route('admin.results.show', $latestKraeplin),
                 ];
@@ -1220,22 +1226,35 @@ public function changePassword(Request $request, User $user)
             $kraeplinLevels[$lvl] = ($kraeplinLevels[$lvl] ?? 0) + 1;
 
             if ($kt->user) {
+                $isColKt = $kt->isColumnFormat();
                 $attempted = (int) $kt->correct_answers + (int) $kt->wrong_answers;
                 $duration = max(0, (int) ($kt->completion_time ?? 0));
                 $secPerQuestion = ($attempted > 0 && $duration > 0)
                     ? round($duration / $attempted, 1)
                     : null;
-                $speedLabel = match (true) {
-                    $speed >= 22 => 'Sangat Cepat',
-                    $speed >= 15 => 'Memadai',
-                    $speed >= 10 => 'Sedang',
-                    default => 'Lambat',
-                };
+                $speedLabel = $isColKt
+                    ? match (true) {
+                        $speed >= 48 => 'Sangat Cepat',
+                        $speed >= 32 => 'Memadai',
+                        $speed >= 20 => 'Sedang',
+                        default => 'Lambat',
+                    }
+                    : match (true) {
+                        $speed >= 22 => 'Sangat Cepat',
+                        $speed >= 15 => 'Memadai',
+                        $speed >= 10 => 'Sedang',
+                        default => 'Lambat',
+                    };
+                $scoreTextShort = $isColKt
+                    ? "{$kt->correct_answers} benar (" . ($ar['active_columns'] ?? 0) . "/{$kt->columnCount()} klm)"
+                    : "{$kt->correct_answers}/50 benar";
                 $entry = [
                     'name' => $kt->user->name,
                     'email' => $kt->user->email,
+                    'is_column_format' => $isColKt,
+                    'total_label' => $isColKt ? (($ar['active_columns'] ?? 0) . '/' . $kt->columnCount() . ' kolom') : '/50',
                     'detail' => $attempted > 0
-                        ? "{$kt->correct_answers}/50 benar · Akurasi " . number_format($accuracy, 1, ',', '.') . '% · ' . number_format($speed, 1, ',', '.') . ' soal/mnt'
+                        ? "{$scoreTextShort} · Akurasi " . number_format($accuracy, 1, ',', '.') . '% · ' . number_format($speed, 1, ',', '.') . ' soal/mnt'
                         : '0 jawaban (belum dikerjakan)',
                     'rekap_url' => route('admin.users.results', $kt->user),
                     'detail_url' => route('admin.results.show', $kt),
@@ -1262,7 +1281,7 @@ public function changePassword(Request $request, User $user)
                 $candidateMatrix[$kt->user->id]['kraeplin'] = [
                     'level' => $lvl,
                     'summary' => $attempted > 0
-                        ? "{$kt->correct_answers}/50 benar (" . number_format($accuracy, 0) . '%)'
+                        ? "{$scoreTextShort} (" . number_format($accuracy, 0) . '%)'
                         : '0 jawaban',
                 ];
             }

@@ -137,7 +137,7 @@
         if ($assignment->status === 'in_progress'
             && $assignment->test_type === 'kraeplin'
             && $activeSession) {
-            return (int) $activeSession->current_position;
+            return $activeSession->answeredCount();
         }
         return 0;
     };
@@ -202,11 +202,26 @@
                     @foreach($assignments as $assignment)
                         @php
                             $testConfig = config('tests.' . $assignment->test_type, []);
-                            $totalQuestions = (int) ($testConfig['question_count'] ?? 0);
-                            $answered = min($answeredCount($assignment), $totalQuestions ?: PHP_INT_MAX);
-                            $questionPercent = $totalQuestions > 0
-                                ? (int) round(($answered / $totalQuestions) * 100)
+                            $isKraeplinCol = $assignment->test_type === 'kraeplin'
+                                && (($assignment->kraeplinTest?->isColumnFormat())
+                                    || ($assignment->status === 'in_progress' && $activeSession?->isColumnFormat())
+                                    || ($assignment->status === 'assigned' && !empty($testConfig['column_count'])));
+                            $totalColumns = (int) ($assignment->kraeplinTest?->columnCount() ?: ($activeSession?->columnCount() ?: ($testConfig['column_count'] ?? 40)));
+                            $totalQuestions = $assignment->test_type === 'kraeplin' && $assignment->kraeplinTest && !$isKraeplinCol
+                                ? $assignment->kraeplinTest->totalQuestionsCount()
+                                : (int) ($testConfig['question_count'] ?? 0);
+                            $answered = $answeredCount($assignment);
+                            if (!$isKraeplinCol && $totalQuestions > 0) {
+                                $answered = min($answered, $totalQuestions);
+                            }
+                            $activeColumns = $isKraeplinCol
+                                ? ($assignment->status === 'in_progress' && $activeSession
+                                    ? min($totalColumns, (int) $activeSession->current_position + 1)
+                                    : (int) ($assignment->kraeplinTest?->analysis_results['active_columns'] ?? $totalColumns))
                                 : 0;
+                            $questionPercent = $isKraeplinCol
+                                ? ($totalColumns > 0 ? (int) round(($activeColumns / $totalColumns) * 100) : 0)
+                                : ($totalQuestions > 0 ? (int) round(($answered / $totalQuestions) * 100) : 0);
                             $statusLabel = $assignment->status === 'completed'
                                 ? 'Tes selesai'
                                 : ($assignment->status === 'in_progress' ? 'Berlangsung' : 'Ditugaskan');
@@ -232,13 +247,21 @@
                                     </p>
 
                                     @if($assignment->status === 'assigned')
-                                        <p class="status-row-meta">Belum dimulai &middot; {{ $totalQuestions }} soal</p>
+                                        <p class="status-row-meta">
+                                            Belum dimulai &middot; {{ $isKraeplinCol ? $totalColumns . ' kolom' : $totalQuestions . ' soal' }}
+                                        </p>
                                     @else
                                         <div class="status-progress-line">
-                                            <div class="status-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $questionPercent }}" aria-label="Soal terjawab {{ $assignment->label() }}">
+                                            <div class="status-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $questionPercent }}" aria-label="Progres {{ $assignment->label() }}">
                                                 <span style="width: {{ $questionPercent }}%"></span>
                                             </div>
-                                            <span class="status-progress-text">{{ $answered }}/{{ $totalQuestions }} soal terjawab</span>
+                                            <span class="status-progress-text">
+                                                @if($isKraeplinCol)
+                                                    {{ $answered }} soal dijawab ({{ $activeColumns }}/{{ $totalColumns }} kolom)
+                                                @else
+                                                    {{ $answered }}/{{ $totalQuestions }} soal terjawab
+                                                @endif
+                                            </span>
                                         </div>
                                     @endif
 

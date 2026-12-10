@@ -71,7 +71,13 @@
             </div>
             @if($kraeplinTest)
                 <div class="scoring-meta">
-                    <strong>{{ $kraeplinTest->correct_answers }}/50 jawaban benar</strong>
+                    <strong>
+                        @if($kraeplinTest->isColumnFormat())
+                            {{ $kraeplinTest->correct_answers }} jawaban benar ({{ $kraeplinTest->columnCount() }} kolom)
+                        @else
+                            {{ $kraeplinTest->correct_answers }}/50 jawaban benar
+                        @endif
+                    </strong>
                     <span>Waktu: {{ $kraeplinTest->completion_time }} detik</span>
                 </div>
             @endif

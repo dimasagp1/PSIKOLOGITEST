@@ -86,6 +86,9 @@ Route::middleware(['auth'])->group(function () {
         // Halaman utama tes
         Route::get('/', [TestController::class, 'index'])->name('test.index');
         
+        // Halaman tutorial & simulasi singkat sebelum memulai tes Kraepelin
+        Route::get('/tutorial/{assignment}', [TestController::class, 'tutorial'])->name('test.kraeplin.tutorial');
+
         // Memulai tes baru
         Route::post('/start', [TestController::class, 'startTest'])->name('test.start');
         
@@ -94,6 +97,9 @@ Route::middleware(['auth'])->group(function () {
         
         // Submit jawaban
         Route::post('/submit-answer', [TestController::class, 'submitAnswer'])->name('test.submit');
+
+        // Simpan progres kolom (Kraepelin berkolom)
+        Route::post('/save-column', [TestController::class, 'saveColumnProgress'])->name('test.save-column');
         
         // Skip soal
         Route::post('/skip-question', [TestController::class, 'skipQuestion'])->name('test.skip');

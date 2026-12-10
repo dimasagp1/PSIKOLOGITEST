@@ -494,8 +494,13 @@
                                         </span>
                                     </td>
                                     <td data-label="Skor Benar">
-                                        <strong>{{ $top['correct'] }}/50</strong>
-                                        <div class="small text-muted">{{ $top['attempted'] }} dikerjakan</div>
+                                        <strong>{{ $top['correct'] }}{{ !empty($top['is_column_format']) ? ' benar' : '/50' }}</strong>
+                                        <div class="small text-muted">
+                                            {{ $top['attempted'] }} dikerjakan
+                                            @if(!empty($top['is_column_format']))
+                                                &middot; {{ $top['total_label'] }}
+                                            @endif
+                                        </div>
                                     </td>
                                     <td data-label="Akurasi"><strong>{{ number_format($top['accuracy'], 1, ',', '.') }}%</strong></td>
                                     <td data-label="Kecepatan & Waktu" class="mobile-cell-full">

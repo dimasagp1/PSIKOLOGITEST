@@ -421,7 +421,9 @@
                         @endif
                         <div class="dash-focus-specs">
                             <span class="dash-spec-pill">Urutan {{ $positions[$active->id] }}</span>
-                            @if(!empty($activeConfig['question_count']))
+                            @if(!empty($activeConfig['column_count']))
+                                <span class="dash-spec-pill">{{ $activeConfig['column_count'] }} kolom</span>
+                            @elseif(!empty($activeConfig['question_count']))
                                 <span class="dash-spec-pill">{{ $activeConfig['question_count'] }} item</span>
                             @endif
                             @if(!empty($activeConfig['duration_minutes']))
@@ -454,7 +456,9 @@
                         @endif
                         <div class="dash-focus-specs">
                             <span class="dash-spec-pill">Urutan {{ $positions[$next->id] }}</span>
-                            @if(!empty($nextConfig['question_count']))
+                            @if(!empty($nextConfig['column_count']))
+                                <span class="dash-spec-pill">{{ $nextConfig['column_count'] }} kolom</span>
+                            @elseif(!empty($nextConfig['question_count']))
                                 <span class="dash-spec-pill">{{ $nextConfig['question_count'] }} item</span>
                             @endif
                             @if(!empty($nextConfig['duration_minutes']))
@@ -477,14 +481,10 @@
                                     <span>Mulai {{ $next->label() }}</span>
                                 </a>
                             @else
-                                <form action="{{ route('test.start') }}" method="POST">
-                                    @csrf
-                                    <input type="hidden" name="assignment_id" value="{{ $next->id }}">
-                                    <button type="submit" class="p-btn p-btn--primary">
-                                        <i class="fas fa-play" aria-hidden="true"></i>
-                                        <span>Mulai {{ $next->label() }}</span>
-                                    </button>
-                                </form>
+                                <a href="{{ route('test.kraeplin.tutorial', $next) }}" class="p-btn p-btn--primary">
+                                    <i class="fas fa-play" aria-hidden="true"></i>
+                                    <span>Mulai {{ $next->label() }}</span>
+                                </a>
                             @endif
                         </div>
                         <div class="dash-help">
@@ -536,7 +536,11 @@
                                 <div class="dash-step-info">
                                     <span class="dash-step-name">{{ $assignment->label() }}</span>
                                     <span class="dash-step-meta">
-                                        {{ !empty($cfg['question_count']) ? $cfg['question_count'] . ' item' : '-' }}
+                                        @if(!empty($cfg['column_count']))
+                                            {{ $cfg['column_count'] }} kolom
+                                        @else
+                                            {{ !empty($cfg['question_count']) ? $cfg['question_count'] . ' item' : '-' }}
+                                        @endif
                                         @if(!empty($cfg['duration_minutes']))
                                             &middot; {{ $cfg['duration_minutes'] }} menit
                                         @endif

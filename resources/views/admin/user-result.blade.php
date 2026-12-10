@@ -7,10 +7,14 @@
 
 @php
     $analysisResults = $test->analysis_results ?? [];
+    $isColumnFormat = $test->isColumnFormat();
+    $colCount = $test->columnCount();
+    $activeCols = (int) ($analysisResults['active_columns'] ?? 0);
     $correctAnswers = (int) ($test->correct_answers ?? 0);
     $wrongAnswers = (int) ($test->wrong_answers ?? 0);
     $skippedAnswers = (int) ($test->skipped_answers ?? 0);
-    $totalQuestions = max(1, is_array($test->test_data) && count($test->test_data) > 0 ? count($test->test_data) : 50);
+    $attemptedAnswers = $correctAnswers + $wrongAnswers;
+    $totalQuestions = $isColumnFormat ? max(1, $attemptedAnswers + $skippedAnswers) : $test->totalQuestionsCount();
     $hasAttempts = (bool) ($analysisResults['has_attempts'] ?? (($correctAnswers + $wrongAnswers) > 0));
     $performanceLevel = $analysisResults['performance_level'] ?? ($hasAttempts ? 'Tidak Terdeteksi' : 'Belum Ada Jawaban');
     $performanceScore = $analysisResults['performance_score'] ?? null;
@@ -152,18 +156,18 @@
         <div class="kr-kpi-strip">
             <div class="kr-kpi-item">
                 <div class="kr-kpi-label">Jawaban Benar</div>
-                <div class="kr-kpi-val" style="color: #14532D;">{{ $correctAnswers }}<span style="font-size: 13px; font-weight: 600; color: #57504A;"> / {{ $totalQuestions }}</span></div>
-                <div class="kr-kpi-sub">{{ number_format(($correctAnswers / $totalQuestions) * 100, 1, ',', '.') }}% dari total soal</div>
+                <div class="kr-kpi-val" style="color: #14532D;">{{ $correctAnswers }}<span style="font-size: 13px; font-weight: 600; color: #57504A;">{{ $isColumnFormat ? ' benar' : ' / ' . $totalQuestions }}</span></div>
+                <div class="kr-kpi-sub">{{ $isColumnFormat ? "{$activeCols}/{$colCount} kolom aktif" : number_format(($correctAnswers / $totalQuestions) * 100, 1, ',', '.') . '% dari total soal' }}</div>
             </div>
             <div class="kr-kpi-item">
                 <div class="kr-kpi-label">Jawaban Salah</div>
                 <div class="kr-kpi-val" style="color: #9A3412;">{{ $wrongAnswers }}</div>
-                <div class="kr-kpi-sub">{{ number_format(($wrongAnswers / $totalQuestions) * 100, 1, ',', '.') }}% dari total soal</div>
+                <div class="kr-kpi-sub">{{ $attemptedAnswers > 0 ? number_format(($wrongAnswers / $attemptedAnswers) * 100, 1, ',', '.') . '% dari yg dikerjakan' : '0% dari yg dikerjakan' }}</div>
             </div>
             <div class="kr-kpi-item">
-                <div class="kr-kpi-label">Soal Dilewati</div>
+                <div class="kr-kpi-label">{{ $isColumnFormat ? 'Terlewat di Kolom' : 'Soal Dilewati' }}</div>
                 <div class="kr-kpi-val" style="color: #78350F;">{{ $skippedAnswers }}</div>
-                <div class="kr-kpi-sub">{{ number_format(($skippedAnswers / $totalQuestions) * 100, 1, ',', '.') }}% belum/tidak dijawab</div>
+                <div class="kr-kpi-sub">{{ $isColumnFormat ? 'Kosong di antara jawaban' : number_format(($skippedAnswers / $totalQuestions) * 100, 1, ',', '.') . '% belum/tidak dijawab' }}</div>
             </div>
             <div class="kr-kpi-item">
                 <div class="kr-kpi-label">Waktu Pengerjaan</div>
